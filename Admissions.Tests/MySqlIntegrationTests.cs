@@ -3,30 +3,47 @@ using Admissions.Application.Common;
 using Admissions.Application.DTOs.Ocr;
 using Admissions.Domain.Entities;
 using Admissions.Domain.Enums;
+using Admissions.Infrastructure;
 using Admissions.Infrastructure.Persistence;
 using Admissions.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 
 namespace Admissions.Tests;
 
 [TestClass]
-public class PostgreSqlIntegrationTests
+public class MySqlIntegrationTests
 {
+    private static string GetConnectionString() =>
+        Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+        ?? "Server=127.0.0.1;Port=3306;Database=admissions_db;User=root;Password=;CharSet=utf8mb4;";
+
     private static AdmissionsDbContext CreateDbContext()
     {
-        var conn = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
-                   ?? "Host=localhost;Port=5432;Database=admissions_db;Username=postgres;Password=postgres";
+        var conn = GetConnectionString();
+        var serverVersion = DependencyInjection.ResolveServerVersion(conn);
 
         var options = new DbContextOptionsBuilder<AdmissionsDbContext>()
-            .UseNpgsql(conn, b => b.MigrationsAssembly(typeof(AdmissionsDbContext).Assembly.FullName))
+            .UseMySql(conn, serverVersion, b => b.MigrationsAssembly(typeof(AdmissionsDbContext).Assembly.FullName))
             .Options;
 
         return new AdmissionsDbContext(options);
     }
 
     [TestMethod]
-    public async Task SeedAndFullEntityGraph_PersistsAndQueriesInPostgreSql()
+    public async Task SeedAndFullEntityGraph_PersistsAndQueriesInMySql()
     {
+        var csb = new MySqlConnectionStringBuilder(GetConnectionString());
+        var dbName = string.IsNullOrWhiteSpace(csb.Database) ? "admissions_db" : csb.Database;
+        csb.Database = string.Empty;
+        await using (var serverConn = new MySqlConnection(csb.ConnectionString))
+        {
+            await serverConn.OpenAsync();
+            await using var cmd = serverConn.CreateCommand();
+            cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{dbName.Replace("`", "``")}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;";
+            await cmd.ExecuteNonQueryAsync();
+        }
+
         await using var db = CreateDbContext();
         await db.Database.MigrateAsync();
         await DbSeeder.SeedAsync(db, new BcryptPasswordHasher());
@@ -96,7 +113,7 @@ public class PostgreSqlIntegrationTests
             NewStatus = ApplicationStatus.Accepted,
             ChangedBy = admin.Id,
             ChangedByName = "Тестовый администратор",
-            Comment = "Интеграционная проверка БД"
+            Comment = "Интеграционная проверка MySQL"
         };
 
         try
@@ -109,7 +126,6 @@ public class PostgreSqlIntegrationTests
             db.ApplicationHistory.Add(testHistory);
             await db.SaveChangesAsync();
 
-            // Re-read in a fresh query verifying foreign key joins and JSONB persistence
             var loaded = await db.Applications
                 .AsNoTracking()
                 .Include(a => a.Applicant)
@@ -128,7 +144,6 @@ public class PostgreSqlIntegrationTests
         }
         finally
         {
-            // Clean up test data
             var hist = await db.ApplicationHistory.Where(h => h.ApplicationId == testApp.Id).ToListAsync();
             db.ApplicationHistory.RemoveRange(hist);
             var u = await db.Users.FirstOrDefaultAsync(x => x.Id == testUser.Id);

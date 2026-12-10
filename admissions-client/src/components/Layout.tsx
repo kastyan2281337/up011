@@ -173,7 +173,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
 
       <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-        Информационная система «Электронная приёмная абитуриентов» • СПО РФ
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
+          <span>Информационная система «Электронная приёмная абитуриентов» • СПО РФ</span>
+          <a
+            href="/swagger"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-blue-600 hover:underline"
+          >
+            Swagger API (/swagger)
+          </a>
+        </div>
       </footer>
     </div>
   );
