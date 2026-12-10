@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MySqlConnector;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -105,9 +106,13 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
-// Apply EF Core migrations and seed initial database records
+// Auto-create database in Open Server MySQL if missing, apply EF Core migrations, and seed demo data
 using (var scope = app.Services.CreateScope())
 {
+    var connStr = builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? "Server=127.0.0.1;Port=3306;Database=admissions_db;User=root;Password=;CharSet=utf8mb4;";
+    await EnsureMySqlDatabaseExistsAsync(connStr);
+
     var db = scope.ServiceProvider.GetRequiredService<AdmissionsDbContext>();
     var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
     await db.Database.MigrateAsync();
@@ -129,12 +134,49 @@ if (swaggerEnabled)
     });
 }
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseCors("FrontendPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
+app.MapFallback(async context =>
+{
+    if (context.Request.Path.StartsWithSegments("/api") ||
+        context.Request.Path.StartsWithSegments("/swagger"))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    var indexPath = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html");
+    if (File.Exists(indexPath))
+    {
+        context.Response.ContentType = "text/html; charset=utf-8";
+        await context.Response.SendFileAsync(indexPath);
+        return;
+    }
+
+    context.Response.Redirect("/swagger");
+});
+
 app.Run();
+
+static async Task EnsureMySqlDatabaseExistsAsync(string connectionString)
+{
+    var csb = new MySqlConnectionStringBuilder(connectionString);
+    var dbName = string.IsNullOrWhiteSpace(csb.Database) ? "admissions_db" : csb.Database;
+    csb.Database = string.Empty;
+
+    await using var conn = new MySqlConnection(csb.ConnectionString);
+    await conn.OpenAsync();
+    await using var cmd = conn.CreateCommand();
+    var safeDbName = dbName.Replace("`", "``");
+    cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{safeDbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;";
+    await cmd.ExecuteNonQueryAsync();
+}
 
 static void LoadDotEnv(string contentRoot)
 {
