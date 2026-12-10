@@ -21,9 +21,9 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.Applicant", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
                     b.Property<string>("Address")
                         .HasMaxLength(500)
@@ -89,8 +89,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -106,12 +106,12 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.Application", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
-                    b.Property<Guid>("ApplicantId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("ApplicantId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Comment")
                         .HasMaxLength(1000)
@@ -126,8 +126,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Property<int>("Priority")
                         .HasColumnType("int");
 
-                    b.Property<Guid>("ProgramId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -159,18 +159,18 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.ApplicationHistory", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
-                    b.Property<Guid>("ApplicationId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("ApplicationId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("ChangedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<Guid>("ChangedBy")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("int");
 
                     b.Property<string>("ChangedByName")
                         .IsRequired()
@@ -202,15 +202,15 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.Document", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
-                    b.Property<Guid>("ApplicantId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("ApplicantId")
+                        .HasColumnType("int");
 
-                    b.Property<Guid>("ApplicationId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("ApplicationId")
+                        .HasColumnType("int");
 
                     b.Property<string>("ContentType")
                         .IsRequired()
@@ -263,9 +263,9 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.EducationalOrganization", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
                     b.Property<string>("Address")
                         .HasMaxLength(300)
@@ -296,9 +296,9 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.Employee", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
                     b.Property<string>("Department")
                         .HasMaxLength(150)
@@ -313,8 +313,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("varchar(150)");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -326,9 +326,9 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.RecognizedData", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
                     b.Property<double?>("Confidence")
                         .HasColumnType("double");
@@ -336,8 +336,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ConfirmedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<Guid>("DocumentId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int");
 
                     b.Property<string>("EngineUsed")
                         .IsRequired()
@@ -368,9 +368,9 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.StudyProgram", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
                     b.Property<string>("BaseEducation")
                         .IsRequired()
@@ -415,8 +415,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("varchar(250)");
 
-                    b.Property<Guid>("OrganizationId")
-                        .HasColumnType("char(36)");
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
 
                     b.Property<int>("PaidSeats")
                         .HasColumnType("int");
@@ -438,9 +438,9 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.SystemSetting", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
                     b.Property<string>("CampaignName")
                         .IsRequired()
@@ -469,9 +469,9 @@ namespace Admissions.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Admissions.Domain.Entities.User", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -484,7 +484,7 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("tinyint(1)");
 
-                    b.Property<string>("PasswordHash")
+                    b.Property<string>("Password")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");

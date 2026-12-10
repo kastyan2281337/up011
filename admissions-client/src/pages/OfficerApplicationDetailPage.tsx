@@ -29,7 +29,7 @@ export function OfficerApplicationDetailPage() {
   const [statusComment, setStatusComment] = useState('');
   const [savingStatus, setSavingStatus] = useState(false);
 
-  const [docComments, setDocComments] = useState<Record<string, string>>({});
+  const [docComments, setDocComments] = useState<Record<number, string>>({});
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
 
   const loadDetail = async () => {
@@ -71,7 +71,7 @@ export function OfficerApplicationDetailPage() {
     }
   };
 
-  const handleVerifyDocument = async (docId: string, status: 'Verified' | 'Rejected') => {
+  const handleVerifyDocument = async (docId: number, status: 'Verified' | 'Rejected') => {
     setError(null);
     setSuccess(null);
     try {
@@ -86,7 +86,7 @@ export function OfficerApplicationDetailPage() {
     }
   };
 
-  const handleRunOcr = async (docId: string) => {
+  const handleRunOcr = async (docId: number) => {
     setError(null);
     try {
       await apiClient.post(`/ocr/documents/${docId}/recognize`, { allowExternalAiConsent: false });

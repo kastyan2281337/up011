@@ -35,7 +35,7 @@
 ### Backend (.NET 8 / Clean Architecture)
 - **Admissions.Domain** — сущности (`User`, `Applicant`, `Employee`, `EducationalOrganization`, `StudyProgram`, `Application`, `Document`, `RecognizedData`, `ApplicationHistory`, `SystemSetting`) и перечисления.
 - **Admissions.Application** — DTO с DataAnnotations для Swagger, интерфейсы, общие мапперы, `ApiException`, `PagedResult<T>`.
-- **Admissions.Infrastructure** — `AdmissionsDbContext` (EF Core 8 + **Pomelo.EntityFrameworkCore.MySql 8.0**), конфигурации Fluent API, миграции EF Core для MySQL, `DbSeeder`, `BCrypt.Net-Next`, JWT, `LocalFileStorageService`, OCR (`TesseractOcrService`, `PdfTextExtractor`, `RussianDocumentFieldExtractor`, опциональный `OpenAiStructuringService`).
+- **Admissions.Infrastructure** — `AdmissionsDbContext` (EF Core 8 + **Pomelo.EntityFrameworkCore.MySql 8.0**), конфигурации Fluent API (`int AUTO_INCREMENT` начиная с `1`), миграции EF Core для MySQL, `DbSeeder`, хранение паролей (`PlainTextPasswordHasher`), JWT, `LocalFileStorageService`, OCR (`TesseractOcrService`, `PdfTextExtractor`, `RussianDocumentFieldExtractor`, опциональный `OpenAiStructuringService`).
 - **Admissions.Api** — ASP.NET Core 8 Web API, 8 REST-контроллеров (31 эндпоинт, 43 DTO-схемы), **Swagger UI** (`/swagger`) с XML-комментариями и JWT Bearer-авторизацией, а также встроенная раздача собранного фронтенда из `wwwroot`.
 - **Admissions.Tests** — модульные и интеграционные тесты (`MSTest`) с реальной БД MySQL.
 
