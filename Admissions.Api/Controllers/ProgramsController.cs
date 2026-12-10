@@ -28,7 +28,7 @@ public class ProgramsController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<ProgramDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<ProgramDto>>> GetAll(
-        [FromQuery] Guid? organizationId,
+        [FromQuery] int? organizationId,
         [FromQuery] EducationBase? baseEducation,
         [FromQuery] EducationForm? educationForm,
         [FromQuery] EducationBasis? educationBasis,
@@ -75,11 +75,11 @@ public class ProgramsController : ControllerBase
     /// <summary>
     /// Получение детальной информации о специальности по идентификатору.
     /// </summary>
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id:int}")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ProgramDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ProgramDto>> GetById(Guid id, CancellationToken ct)
+    public async Task<ActionResult<ProgramDto>> GetById(int id, CancellationToken ct)
     {
         var p = await _db.Programs.Include(x => x.Organization).FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new ApiException(404, "Специальность не найдена.", "program_not_found");
@@ -101,7 +101,6 @@ public class ProgramsController : ControllerBase
 
         var entity = new StudyProgram
         {
-            Id = Guid.NewGuid(),
             OrganizationId = org.Id,
             Name = request.Name.Trim(),
             Code = request.Code.Trim(),
@@ -128,11 +127,11 @@ public class ProgramsController : ControllerBase
     /// <summary>
     /// Обновление параметров специальности СПО (только администратор).
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id:int}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ProgramDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ProgramDto>> Update(Guid id, [FromBody] UpsertProgramRequestDto request, CancellationToken ct)
+    public async Task<ActionResult<ProgramDto>> Update(int id, [FromBody] UpsertProgramRequestDto request, CancellationToken ct)
     {
         var entity = await _db.Programs.Include(x => x.Organization).FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new ApiException(404, "Специальность не найдена.", "program_not_found");
@@ -163,11 +162,11 @@ public class ProgramsController : ControllerBase
     /// <summary>
     /// Удаление специальности СПО (только администратор, если по ней нет заявлений).
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id:int}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var entity = await _db.Programs.Include(p => p.Applications).FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new ApiException(404, "Специальность не найдена.", "program_not_found");

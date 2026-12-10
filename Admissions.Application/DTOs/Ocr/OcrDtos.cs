@@ -35,8 +35,8 @@ public class RecognizedFieldsDto
 
 public class RecognizedDataDto
 {
-    public Guid Id { get; set; }
-    public Guid DocumentId { get; set; }
+    public int Id { get; set; }
+    public int DocumentId { get; set; }
     public string ExtractedText { get; set; } = string.Empty;
     public RecognizedFieldsDto Fields { get; set; } = new();
     public double? Confidence { get; set; }

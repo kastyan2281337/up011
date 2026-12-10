@@ -21,7 +21,7 @@ public class AdminStatsDto
 
 public class ProgramApplicationCountDto
 {
-    public Guid ProgramId { get; set; }
+    public int ProgramId { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int TotalCount { get; set; }
@@ -31,7 +31,7 @@ public class ProgramApplicationCountDto
 
 public class UserManagementDto
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     public string Email { get; set; } = string.Empty;
     public UserRole Role { get; set; }
     public bool IsActive { get; set; }
@@ -82,7 +82,7 @@ public class UpdateUserRoleStatusDto
 
 public class SystemSettingsDto
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     [Required]
     [MaxLength(200)]
     public string CampaignName { get; set; } = string.Empty;

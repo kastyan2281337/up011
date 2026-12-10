@@ -11,7 +11,7 @@ export function DocumentsUploadPage() {
   const navigate = useNavigate();
 
   const [applications, setApplications] = useState<ApplicationListItem[]>([]);
-  const [selectedAppId, setSelectedAppId] = useState<string>('');
+  const [selectedAppId, setSelectedAppId] = useState<number | ''>('');
   const [appDetail, setAppDetail] = useState<ApplicationDetail | null>(null);
   const [library, setLibrary] = useState<DocumentItem[]>([]);
   const [docType, setDocType] = useState<DocumentType>('Passport');
@@ -23,7 +23,7 @@ export function DocumentsUploadPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
 
-  const loadData = async (preferredAppId?: string) => {
+  const loadData = async (preferredAppId?: number) => {
     setLoading(true);
     try {
       const [apps, lib] = await Promise.all([
@@ -56,7 +56,7 @@ export function DocumentsUploadPage() {
     void loadData();
   }, []);
 
-  const handleSelectApp = async (appId: string) => {
+  const handleSelectApp = async (appId: number | '') => {
     setSelectedAppId(appId);
     if (!appId) {
       setAppDetail(null);
@@ -79,14 +79,14 @@ export function DocumentsUploadPage() {
 
     try {
       const fd = new FormData();
-      fd.append('applicationId', selectedAppId);
+      fd.append('applicationId', String(selectedAppId));
       fd.append('documentType', docType);
       fd.append('file', file);
 
       const created = await apiClient.post<DocumentItem>('/documents/upload', fd);
       setFile(null);
       setSuccess(`Документ «${created.fileName}» загружен. Запустите OCR-проверку для автозаполнения анкеты.`);
-      await loadData(selectedAppId);
+      await loadData(selectedAppId || undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось загрузить файл.');
     } finally {
@@ -94,7 +94,7 @@ export function DocumentsUploadPage() {
     }
   };
 
-  const handleAttachExisting = async (sourceDocumentId: string) => {
+  const handleAttachExisting = async (sourceDocumentId: number) => {
     if (!selectedAppId) return;
     setError(null);
     setSuccess(null);
@@ -104,19 +104,19 @@ export function DocumentsUploadPage() {
         sourceDocumentId,
       });
       setSuccess(`Документ «${created.fileName}» прикреплён к выбранному заявлению.`);
-      await loadData(selectedAppId);
+      await loadData(selectedAppId || undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось прикрепить документ.');
     }
   };
 
-  const handleDelete = async (docId: string) => {
+  const handleDelete = async (docId: number) => {
     setError(null);
     setSuccess(null);
     try {
       await apiClient.delete(`/documents/${docId}`);
       setSuccess('Документ удалён.');
-      await loadData(selectedAppId);
+      await loadData(selectedAppId || undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить документ.');
     }
@@ -163,7 +163,7 @@ export function DocumentsUploadPage() {
           <select
             className="input-field max-w-2xl"
             value={selectedAppId}
-            onChange={(e) => void handleSelectApp(e.target.value)}
+            onChange={(e) => void handleSelectApp(e.target.value ? Number(e.target.value) : '')}
           >
             {applications.map((a) => (
               <option key={a.id} value={a.id}>

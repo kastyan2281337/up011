@@ -20,15 +20,15 @@ export type DocumentType =
 export type DocumentVerificationStatus = 'Pending' | 'Verified' | 'Rejected';
 
 export interface UserSummary {
-  id: string;
+  id: number;
   email: string;
   role: UserRole;
   roleName: string;
   isActive: boolean;
   createdAt: string;
   displayName: string;
-  applicantId?: string | null;
-  employeeId?: string | null;
+  applicantId?: number | null;
+  employeeId?: number | null;
 }
 
 export interface AuthResponse {
@@ -38,8 +38,8 @@ export interface AuthResponse {
 }
 
 export interface ApplicantProfile {
-  id: string;
-  userId: string;
+  id: number;
+  userId: number;
   email: string;
   lastName?: string | null;
   firstName?: string | null;
@@ -78,7 +78,7 @@ export interface ApplicantDashboard {
 }
 
 export interface Organization {
-  id: string;
+  id: number;
   name: string;
   shortName: string;
   city: string;
@@ -88,8 +88,8 @@ export interface Organization {
 }
 
 export interface StudyProgram {
-  id: string;
-  organizationId: string;
+  id: number;
+  organizationId: number;
   organizationName: string;
   organizationShortName: string;
   name: string;
@@ -108,13 +108,13 @@ export interface StudyProgram {
 }
 
 export interface ApplicationListItem {
-  id: string;
-  applicantId: string;
+  id: number;
+  applicantId: number;
   applicantFullName: string;
   applicantEmail: string;
   snils?: string | null;
   averageCertificateScore?: number | null;
-  programId: string;
+  programId: number;
   programCode: string;
   programName: string;
   organizationShortName: string;
@@ -156,8 +156,8 @@ export interface RecognizedFields {
 }
 
 export interface RecognizedData {
-  id: string;
-  documentId: string;
+  id: number;
+  documentId: number;
   extractedText: string;
   fields: RecognizedFields;
   confidence?: number | null;
@@ -180,9 +180,9 @@ export interface OcrHealth {
 }
 
 export interface DocumentItem {
-  id: string;
-  applicantId: string;
-  applicationId: string;
+  id: number;
+  applicantId: number;
+  applicationId: number;
   documentType: DocumentType;
   fileName: string;
   contentType: string;
@@ -195,10 +195,10 @@ export interface DocumentItem {
 }
 
 export interface ApplicationHistoryItem {
-  id: string;
+  id: number;
   oldStatus: ApplicationStatus;
   newStatus: ApplicationStatus;
-  changedBy: string;
+  changedBy: number;
   changedByName: string;
   changedAt: string;
   comment?: string | null;
@@ -213,11 +213,11 @@ export interface ApplicationDetail {
 
 export interface CompetitiveRankingItem {
   rank: number;
-  applicationId: string;
-  applicantId: string;
+  applicationId: number;
+  applicantId: number;
   applicantDisplay: string;
   snilsMasked?: string | null;
-  programId: string;
+  programId: number;
   programCode: string;
   programName: string;
   educationBasis: EducationBasis;
@@ -250,7 +250,7 @@ export interface AdminStats {
   totalPrograms: number;
   totalDocuments: number;
   byProgram: {
-    programId: string;
+    programId: number;
     code: string;
     name: string;
     totalCount: number;
@@ -260,7 +260,7 @@ export interface AdminStats {
 }
 
 export interface UserManagementItem {
-  id: string;
+  id: number;
   email: string;
   role: UserRole;
   isActive: boolean;
@@ -272,7 +272,7 @@ export interface UserManagementItem {
 }
 
 export interface SystemSettings {
-  id: string;
+  id: number;
   campaignName: string;
   isAdmissionOpen: boolean;
   maxApplicationsPerApplicant: number;

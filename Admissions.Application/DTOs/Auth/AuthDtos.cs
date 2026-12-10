@@ -42,15 +42,15 @@ public class LoginRequestDto
 
 public class UserSummaryDto
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     public string Email { get; set; } = string.Empty;
     public UserRole Role { get; set; }
     public string RoleName { get; set; } = string.Empty;
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
     public string DisplayName { get; set; } = string.Empty;
-    public Guid? ApplicantId { get; set; }
-    public Guid? EmployeeId { get; set; }
+    public int? ApplicantId { get; set; }
+    public int? EmployeeId { get; set; }
 }
 
 public class AuthResponseDto
