@@ -1,29 +1,28 @@
 services:
-  postgres:
-    image: postgres:16-alpine
+  mysql:
+    image: mysql:8.0
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-admissions_db}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-admissions_db}
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mysqldata:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-admissions_db}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   api:
     build:
       context: .
       dockerfile: Admissions.Api/Dockerfile
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
     environment:
-      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-admissions_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-admissions_db};User=root;Password=;CharSet=utf8mb4;
       Jwt__Key: ${Jwt__Key:-ChangeThisSecretKeyInProduction_AtLeast32Chars!}
       Jwt__Issuer: ${Jwt__Issuer:-Admissions.Api}
       Jwt__Audience: ${Jwt__Audience:-Admissions.Client}
@@ -35,15 +34,6 @@ services:
     volumes:
       - uploads_data:/app/uploads
 
-  frontend:
-    build:
-      context: ./admissions-client
-      dockerfile: Dockerfile
-    depends_on:
-      - api
-    ports:
-      - "5173:80"
-
 volumes:
-  pgdata:
+  mysqldata:
   uploads_data:

@@ -6,6 +6,7 @@ using Admissions.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using MySqlConnector;
 
 namespace Admissions.Infrastructure;
 
@@ -14,11 +15,13 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+            ?? "Server=127.0.0.1;Port=3306;Database=admissions_db;User=root;Password=;CharSet=utf8mb4;";
+
+        var serverVersion = ResolveServerVersion(connectionString);
 
         services.AddDbContext<AdmissionsDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql =>
-                npgsql.MigrationsAssembly(typeof(AdmissionsDbContext).Assembly.FullName)));
+            options.UseMySql(connectionString, serverVersion, mysql =>
+                mysql.MigrationsAssembly(typeof(AdmissionsDbContext).Assembly.FullName)));
 
         services.AddScoped<IAdmissionsDbContext>(sp => sp.GetRequiredService<AdmissionsDbContext>());
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
@@ -30,5 +33,21 @@ public static class DependencyInjection
         services.AddScoped<IDocumentFieldExtractor, RussianDocumentFieldExtractor>();
 
         return services;
+    }
+
+    public static ServerVersion ResolveServerVersion(string connectionString)
+    {
+        try
+        {
+            var csb = new MySqlConnectionStringBuilder(connectionString)
+            {
+                Database = string.Empty
+            };
+            return ServerVersion.AutoDetect(csb.ConnectionString);
+        }
+        catch
+        {
+            return new MySqlServerVersion(new Version(8, 0, 30));
+        }
     }
 }
