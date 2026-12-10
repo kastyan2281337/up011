@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Admissions.Application.DTOs.Ocr;
 using Admissions.Application.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -10,10 +11,9 @@ namespace Admissions.Infrastructure.Ocr;
 public class TesseractOcrService : IOcrService
 {
     private const string InstallGuide =
-        "Для распознавания изображений (PNG/JPG) установите Tesseract OCR с языковыми пакетами rus и eng:\n" +
-        "• Windows: winget install UB-Mannheim.TesseractOCR (при установке отметьте Russian script/language), затем добавьте C:\\Program Files\\Tesseract-OCR в PATH или укажите путь в Ocr:TesseractExecutablePath в .env.\n" +
-        "• Ubuntu/Debian: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng\n" +
-        "• Docker: включено автоматически в Admissions.Api/Dockerfile.";
+        "• Tesseract (встроенный CLI): winget install UB-Mannheim.TesseractOCR (выберите Russian script/language).\n" +
+        "• PaddleOCR (Python, рекомендуется для паспортов РФ): pip install paddleocr paddlepaddle (или rapidocr-onnxruntime).\n" +
+        "• EasyOCR (Python, ru+en): pip install easyocr.";
 
     private readonly IConfiguration _configuration;
     private readonly IExternalAiStructuringService _externalAi;
@@ -27,6 +27,7 @@ public class TesseractOcrService : IOcrService
     public async Task<OcrRawResult> ExtractTextAsync(
         string absoluteFilePath,
         string contentType,
+        string engine = "auto",
         CancellationToken cancellationToken = default)
     {
         if (!File.Exists(absoluteFilePath))
@@ -46,9 +47,55 @@ public class TesseractOcrService : IOcrService
                 pdfText,
                 null,
                 "PdfImageLayerUnsupportedWithoutPoppler",
-                "В PDF не обнаружен текстовый слой (документ является сканом). Для OCR сканов загрузите страницы как PNG/JPG при установленном Tesseract OCR или введите данные вручную.");
+                "В PDF не обнаружен текстовый слой (документ является сканом). Для OCR сканов загрузите страницы как PNG/JPG или введите данные вручную.");
         }
 
+        var normalizedEngine = (engine ?? "auto").Trim().ToLowerInvariant();
+
+        if (normalizedEngine == "paddleocr" || normalizedEngine == "easyocr")
+        {
+            return await RunPythonOcrAsync(absoluteFilePath, normalizedEngine, cancellationToken);
+        }
+
+        if (normalizedEngine == "auto")
+        {
+            var pyProbe = await ProbePythonOcrAsync(cancellationToken);
+            if (pyProbe.HasPaddle)
+                return await RunPythonOcrAsync(absoluteFilePath, "paddleocr", cancellationToken);
+            if (pyProbe.HasEasyOcr)
+                return await RunPythonOcrAsync(absoluteFilePath, "easyocr", cancellationToken);
+        }
+
+        return await RunTesseractAsync(absoluteFilePath, cancellationToken);
+    }
+
+    public async Task<OcrHealthDto> CheckHealthAsync(CancellationToken cancellationToken = default)
+    {
+        var executable = ResolveExecutablePath();
+        var probe = await ProbeTesseractAsync(executable, cancellationToken);
+        var pyProbe = await ProbePythonOcrAsync(cancellationToken);
+
+        return new OcrHealthDto
+        {
+            TesseractAvailable = probe.Available,
+            TesseractVersion = probe.Version,
+            RussianLanguagePackAvailable = probe.HasRus,
+            EnglishLanguagePackAvailable = probe.HasEng,
+            PythonAvailable = pyProbe.PythonAvailable,
+            PaddleOcrAvailable = pyProbe.HasPaddle,
+            EasyOcrAvailable = pyProbe.HasEasyOcr,
+            PdfTextExtractionAvailable = true,
+            ExternalOpenAiConfigured = _externalAi.IsConfigured,
+            DiagnosticMessage =
+                $"Tesseract: {(probe.Available ? $"{probe.Version} (rus={(probe.HasRus ? "да" : "нет")})" : "нет")} | " +
+                $"PaddleOCR: {(pyProbe.HasPaddle ? "готов" : "не установлен")} | " +
+                $"EasyOCR: {(pyProbe.HasEasyOcr ? "готов" : "не установлен")}.",
+            InstallInstructions = InstallGuide
+        };
+    }
+
+    private async Task<OcrRawResult> RunTesseractAsync(string absoluteFilePath, CancellationToken cancellationToken)
+    {
         var executable = ResolveExecutablePath();
         var probe = await ProbeTesseractAsync(executable, cancellationToken);
         if (!probe.Available)
@@ -69,7 +116,7 @@ public class TesseractOcrService : IOcrService
             if (probe.HasEng)
             {
                 effectiveLangs = "eng";
-                langWarning = "Tesseract OCR найден, но русский языковой пакет (rus.traineddata) не установлен в папке tessdata — распознавание выполнено на английском (eng). Для распознавания кириллицы установите русский пакет при установке Tesseract или скопируйте rus.traineddata в C:\\Program Files\\Tesseract-OCR\\tessdata\\.";
+                langWarning = "Tesseract OCR найден, но русский языковой пакет (rus.traineddata) не установлен в папке tessdata — распознавание выполнено на английском (eng). Для кириллицы установите Russian при установке Tesseract или скопируйте rus.traineddata в C:\\Program Files\\Tesseract-OCR\\tessdata\\.";
             }
             else
             {
@@ -107,7 +154,7 @@ public class TesseractOcrService : IOcrService
                 string.Empty,
                 null,
                 "TesseractError",
-                $"Tesseract OCR завершился с ошибкой ({exitCode}): {stderr.Trim()}. Проверьте наличие языкового пакета rus.traineddata.");
+                $"Tesseract OCR завершился с ошибкой ({exitCode}): {stderr.Trim()}.");
         }
 
         var confidence = await TryEstimateConfidenceAsync(executable, absoluteFilePath, effectiveLangs, tessdataPath, cancellationToken);
@@ -116,32 +163,144 @@ public class TesseractOcrService : IOcrService
             ? "Текст на изображении не обнаружен. Проверьте качество снимка или заполните поля вручную."
             : null);
 
-        return new OcrRawResult(
-            true,
-            cleanText,
-            confidence,
-            "TesseractOCR",
-            warning);
+        return new OcrRawResult(true, cleanText, confidence, "TesseractOCR", warning);
     }
 
-    public async Task<OcrHealthDto> CheckHealthAsync(CancellationToken cancellationToken = default)
+    private async Task<OcrRawResult> RunPythonOcrAsync(
+        string absoluteFilePath,
+        string engine,
+        CancellationToken cancellationToken)
     {
-        var executable = ResolveExecutablePath();
-        var probe = await ProbeTesseractAsync(executable, cancellationToken);
-
-        return new OcrHealthDto
+        var pythonExe = await ResolvePythonPathAsync(cancellationToken);
+        if (pythonExe == null)
         {
-            TesseractAvailable = probe.Available,
-            TesseractVersion = probe.Version,
-            RussianLanguagePackAvailable = probe.HasRus,
-            EnglishLanguagePackAvailable = probe.HasEng,
-            PdfTextExtractionAvailable = true,
-            ExternalOpenAiConfigured = _externalAi.IsConfigured,
-            DiagnosticMessage = probe.Available
-                ? $"Tesseract доступен ({probe.Version}). Языки: rus={(probe.HasRus ? "да" : "нет")}, eng={(probe.HasEng ? "да" : "нет")}."
-                : "Tesseract OCR не обнаружен в системе. Извлечение текста из цифровых PDF работает, а для изображений требуется установка Tesseract.",
-            InstallInstructions = InstallGuide
+            return new OcrRawResult(
+                false,
+                string.Empty,
+                null,
+                "PythonUnavailable",
+                "Python 3 не найден на сервере. Установите Python 3 и выполните: pip install easyocr paddleocr paddlepaddle");
+        }
+
+        var scriptPath = ResolveRunnerScriptPath();
+        if (!File.Exists(scriptPath))
+        {
+            return new OcrRawResult(false, string.Empty, null, "RunnerMissing", $"Не найден скрипт {scriptPath}.");
+        }
+
+        var args = $"\"{scriptPath}\" --engine {engine} --image \"{absoluteFilePath}\"";
+        var (code, stdout, stderr) = await RunProcessAsync(pythonExe, args, cancellationToken);
+
+        var lastLine = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim();
+        if (!string.IsNullOrWhiteSpace(lastLine) && lastLine.StartsWith('{'))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(lastLine);
+                var root = doc.RootElement;
+                var ok = root.TryGetProperty("ok", out var okProp) && okProp.GetBoolean();
+                var usedEngine = root.TryGetProperty("engine", out var engProp) ? engProp.GetString() ?? engine : engine;
+
+                if (!ok)
+                {
+                    var errMsg = root.TryGetProperty("error", out var errProp) ? errProp.GetString() : stderr;
+                    return new OcrRawResult(false, string.Empty, null, usedEngine, errMsg);
+                }
+
+                var text = root.TryGetProperty("text", out var txtProp) ? txtProp.GetString() ?? string.Empty : string.Empty;
+                double? conf = root.TryGetProperty("confidence", out var confProp) && confProp.ValueKind == JsonValueKind.Number
+                    ? confProp.GetDouble()
+                    : null;
+
+                return new OcrRawResult(
+                    true,
+                    text.Trim(),
+                    conf,
+                    usedEngine,
+                    string.IsNullOrWhiteSpace(text) ? "Текст на изображении не обнаружен." : null);
+            }
+            catch
+            {
+                // fall through to generic error below
+            }
+        }
+
+        return new OcrRawResult(
+            false,
+            string.Empty,
+            null,
+            $"{engine}Error",
+            $"Ошибка запуска {engine} (код {code}): {(string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim()}");
+    }
+
+    private async Task<(bool PythonAvailable, bool HasPaddle, bool HasEasyOcr)> ProbePythonOcrAsync(CancellationToken cancellationToken)
+    {
+        var pythonExe = await ResolvePythonPathAsync(cancellationToken);
+        if (pythonExe == null)
+            return (false, false, false);
+
+        var scriptPath = ResolveRunnerScriptPath();
+        if (!File.Exists(scriptPath))
+            return (true, false, false);
+
+        try
+        {
+            var (code, stdout, _) = await RunProcessAsync(pythonExe, $"\"{scriptPath}\" --check", cancellationToken);
+            if (code != 0) return (true, false, false);
+
+            var line = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim();
+            if (string.IsNullOrWhiteSpace(line)) return (true, false, false);
+
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            var hasPaddle = root.TryGetProperty("paddle", out var p) && p.GetBoolean();
+            var hasEasy = root.TryGetProperty("easyocr", out var e) && e.GetBoolean();
+            return (true, hasPaddle, hasEasy);
+        }
+        catch
+        {
+            return (true, false, false);
+        }
+    }
+
+    private static string ResolveRunnerScriptPath()
+    {
+        var inBase = Path.Combine(AppContext.BaseDirectory, "Ocr", "ocr_runner.py");
+        if (File.Exists(inBase)) return inBase;
+        return Path.Combine(Directory.GetCurrentDirectory(), "Ocr", "ocr_runner.py");
+    }
+
+    private async Task<string?> ResolvePythonPathAsync(CancellationToken cancellationToken)
+    {
+        var configured = _configuration["Ocr:PythonExecutablePath"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
+            return configured;
+
+        var candidates = new[]
+        {
+            "python",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Python\Python312\python.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Python\Python311\python.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Python\Python310\python.exe"),
+            @"Z:\python\python.exe"
         };
+
+        foreach (var candidate in candidates)
+        {
+            try
+            {
+                if (Path.IsPathRooted(candidate) && !File.Exists(candidate))
+                    continue;
+                var (code, _, _) = await RunProcessAsync(candidate, "--version", cancellationToken);
+                if (code == 0) return candidate;
+            }
+            catch
+            {
+                // try next
+            }
+        }
+
+        return null;
     }
 
     private string ResolveExecutablePath()

@@ -50,6 +50,11 @@ public class RecognizedDataDto
 public class RunOcrRequestDto
 {
     /// <summary>
+    /// Движок распознавания: auto, tesseract, paddleocr, easyocr.
+    /// </summary>
+    public string Engine { get; set; } = "auto";
+
+    /// <summary>
     /// Явное согласие абитуриента на передачу извлечённого текста во внешний AI API (OpenAI), если он настроен администратором.
     /// </summary>
     public bool AllowExternalAiConsent { get; set; }
@@ -72,6 +77,9 @@ public class OcrHealthDto
     public string? TesseractVersion { get; set; }
     public bool RussianLanguagePackAvailable { get; set; }
     public bool EnglishLanguagePackAvailable { get; set; }
+    public bool PythonAvailable { get; set; }
+    public bool PaddleOcrAvailable { get; set; }
+    public bool EasyOcrAvailable { get; set; }
     public bool PdfTextExtractionAvailable { get; set; } = true;
     public bool ExternalOpenAiConfigured { get; set; }
     public string DiagnosticMessage { get; set; } = string.Empty;

@@ -29,7 +29,7 @@ public record OcrRawResult(bool Success, string ExtractedText, double? Confidenc
 
 public interface IOcrService
 {
-    Task<OcrRawResult> ExtractTextAsync(string absoluteFilePath, string contentType, CancellationToken cancellationToken = default);
+    Task<OcrRawResult> ExtractTextAsync(string absoluteFilePath, string contentType, string engine = "auto", CancellationToken cancellationToken = default);
     Task<OcrHealthDto> CheckHealthAsync(CancellationToken cancellationToken = default);
 }
 
