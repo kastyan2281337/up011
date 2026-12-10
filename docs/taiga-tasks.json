@@ -26,11 +26,11 @@
     {
       "id": 3,
       "subject": "Создание базы данных",
-      "description": "Реляционная модель PostgreSQL (EF Core + Npgsql), внешние ключи, индексы, миграции и начальное заполнение (DbSeeder).",
+      "description": "Реляционная модель MySQL (Open Server Panel, EF Core + Pomelo.EntityFrameworkCore.MySql), внешние ключи, индексы, миграции, автосоздание БД и начальное заполнение (DbSeeder).",
       "status": "Done",
       "tasks": [
         { "subject": "Таблицы Users, Applicants, Employees, EducationalOrganizations, Programs, Applications, Documents, RecognizedData, ApplicationHistory, SystemSettings", "status": "Done" },
-        { "subject": "Миграция EF Core InitialCreate и seed-данные", "status": "Done" }
+        { "subject": "Миграция EF Core InitialCreate для MySQL и seed-данные", "status": "Done" }
       ]
     },
     {
