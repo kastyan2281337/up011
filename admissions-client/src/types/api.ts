@@ -173,6 +173,9 @@ export interface OcrHealth {
   tesseractVersion?: string | null;
   russianLanguagePackAvailable: boolean;
   englishLanguagePackAvailable: boolean;
+  pythonAvailable: boolean;
+  paddleOcrAvailable: boolean;
+  easyOcrAvailable: boolean;
   pdfTextExtractionAvailable: boolean;
   externalOpenAiConfigured: boolean;
   diagnosticMessage: string;

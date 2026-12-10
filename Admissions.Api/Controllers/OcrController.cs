@@ -70,7 +70,7 @@ public class OcrController : ControllerBase
             throw new ApiException(403, "Нет доступа к распознаванию чужого документа.", "forbidden");
 
         var absPath = _storage.ResolveAbsolutePath(doc.FilePath);
-        var rawResult = await _ocr.ExtractTextAsync(absPath, doc.ContentType, ct);
+        var rawResult = await _ocr.ExtractTextAsync(absPath, doc.ContentType, request?.Engine ?? "auto", ct);
 
         var fields = _extractor.ExtractFields(rawResult.ExtractedText, doc.DocumentType);
         var engineUsed = rawResult.EngineUsed;
