@@ -74,9 +74,30 @@ public partial class RussianDocumentFieldExtractor : IDocumentFieldExtractor
         if (issuedBy.Success)
             result.PassportIssuedBy = CleanValue(issuedBy.Groups[1].Value);
 
-        var issueDate = Regex.Match(text, @"Дата\s+выдачи\s*[:\-]?\s*(\d{2}\.\d{2}\.\d{4})", RegexOptions.IgnoreCase);
+        var issueDate = Regex.Match(text, @"Дата\s+выдачи\s*[:\-]?\s*(\d{2}\s*\.\s*\d{2}\s*\.\s*\d{4})", RegexOptions.IgnoreCase);
         if (issueDate.Success)
             result.PassportIssueDate = ConvertRuDateToIso(issueDate.Groups[1].Value);
+
+        // Fallback: if BirthDate wasn't labeled, look for a plausible birth date (1940..2018)
+        if (string.IsNullOrWhiteSpace(result.BirthDate))
+        {
+            foreach (Match m in DateWithSpacesRegex().Matches(text))
+            {
+                var iso = ConvertRuDateToIso(m.Value);
+                if (iso != null && iso != result.PassportIssueDate &&
+                    DateOnly.TryParse(iso, out var d) && d.Year is >= 1940 and <= 2018)
+                {
+                    result.BirthDate = iso;
+                    break;
+                }
+            }
+        }
+
+        // Fallback: detect consecutive uppercase/single-word Russian lines when OCR omits field labels
+        if (string.IsNullOrWhiteSpace(result.LastName) && string.IsNullOrWhiteSpace(result.FirstName))
+        {
+            ExtractUnlabeledPassportNames(text, result);
+        }
     }
 
     private static void ExtractCertificateFields(string text, RecognizedFieldsDto result)
@@ -184,7 +205,7 @@ public partial class RussianDocumentFieldExtractor : IDocumentFieldExtractor
                 SplitFullNameIfMissing(fio.Groups[1].Value, result);
         }
 
-        var birth = Regex.Match(text, @"Дата\s+рождения\s*[:\-]?\s*(\d{2}\.\d{2}\.\d{4})", RegexOptions.IgnoreCase);
+        var birth = Regex.Match(text, @"Дата\s+рождения\s*[:\-]?\s*(\d{2}\s*\.\s*\d{2}\s*\.\s*\d{4})", RegexOptions.IgnoreCase);
         if (birth.Success)
             result.BirthDate = ConvertRuDateToIso(birth.Groups[1].Value);
 
@@ -205,9 +226,61 @@ public partial class RussianDocumentFieldExtractor : IDocumentFieldExtractor
 
     private static string? ConvertRuDateToIso(string ddMmYyyy)
     {
-        if (DateOnly.TryParseExact(ddMmYyyy.Trim(), "dd.MM.yyyy", out var parsed))
+        var compact = Regex.Replace(ddMmYyyy, @"\s+", "");
+        if (DateOnly.TryParseExact(compact, "dd.MM.yyyy", out var parsed))
             return parsed.ToString("yyyy-MM-dd");
         return null;
+    }
+
+    private static void ExtractUnlabeledPassportNames(string text, RecognizedFieldsDto result)
+    {
+        var stopWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "РОССИЙСКАЯ", "ФЕДЕРАЦИЯ", "ПАСПОРТ", "ВЫДАН", "ОТДЕЛОМ", "ОТДЕЛЕНИЕМ",
+            "МВД", "УФМС", "ОУФМС", "РОССИИ", "ПО", "ГОР", "ОБЛ", "КРАЙ", "РЕСП",
+            "МУЖ", "ЖЕН", "ПОЛ", "ДАТА", "РОЖДЕНИЯ", "МЕСТО", "КОД", "ПОДРАЗДЕЛЕНИЯ",
+            "ФАМИЛИЯ", "ИМЯ", "ОТЧЕСТВО", "УКРАИНСКАЯ", "РЕСПУБЛИКА", "СССР", "СЕРИЯ", "НОМЕР"
+        };
+
+        var candidates = new List<string>();
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var cleaned = Regex.Replace(rawLine, @"[^А-ЯЁа-яё\- ]", " ").Trim();
+            var tokens = cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(t => t.Length >= 2 && !stopWords.Contains(t))
+                .ToList();
+
+            if (tokens.Count == 1 && tokens[0].All(c => char.IsUpper(c) || c == '-'))
+            {
+                candidates.Add(NormalizeName(tokens[0]));
+            }
+            else if (candidates.Count >= 2)
+            {
+                break;
+            }
+        }
+
+        if (candidates.Count >= 3)
+        {
+            result.LastName = candidates[0];
+            result.FirstName = candidates[1];
+            result.MiddleName = candidates[2];
+        }
+        else if (candidates.Count == 2)
+        {
+            var second = candidates[1].ToUpperInvariant();
+            if (second.EndsWith("ОВНА") || second.EndsWith("ЕВНА") || second.EndsWith("ИЧНА") ||
+                second.EndsWith("ОВИЧ") || second.EndsWith("ЕВИЧ") || second.EndsWith("ИЧ"))
+            {
+                result.FirstName = candidates[0];
+                result.MiddleName = candidates[1];
+            }
+            else
+            {
+                result.LastName = candidates[0];
+                result.FirstName = candidates[1];
+            }
+        }
     }
 
     private static string NormalizeName(string value)
@@ -241,4 +314,7 @@ public partial class RussianDocumentFieldExtractor : IDocumentFieldExtractor
 
     [GeneratedRegex(@"\b(\d{2})\s*(\d{2})\s+(\d{6})\b")]
     private static partial Regex PassportSeriesNumberRegex();
+
+    [GeneratedRegex(@"\b\d{2}\s*\.\s*\d{2}\s*\.\s*\d{4}\b")]
+    private static partial Regex DateWithSpacesRegex();
 }
