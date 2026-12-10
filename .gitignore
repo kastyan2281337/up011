@@ -23,6 +23,7 @@ Admissions.Api/logs/
 admissions-client/node_modules/
 admissions-client/dist/
 admissions-client/.vite/
+*.tsbuildinfo
 
 # IDE & OS
 .vs/
