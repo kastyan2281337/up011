@@ -61,7 +61,7 @@ public class TesseractOcrService : IOcrService
                 $"Tesseract OCR не установлен или недоступен на сервере. Вы можете заполнить поля анкеты вручную.\n{InstallGuide}");
         }
 
-        var configuredLangs = _configuration["Ocr:Languages"] ?? "rus+eng";
+        var configuredLangs = _configuration["Ocr:Languages"] ?? "rus";
         string effectiveLangs = configuredLangs;
         string? langWarning = null;
         if (configuredLangs.Contains("rus", StringComparison.OrdinalIgnoreCase) && !probe.HasRus)
@@ -89,7 +89,8 @@ public class TesseractOcrService : IOcrService
             $"\"{absoluteFilePath}\"",
             "stdout",
             "-l", effectiveLangs,
-            "--psm", "3"
+            "--psm", "3",
+            "--dpi", "300"
         };
 
         if (!string.IsNullOrWhiteSpace(tessdataPath))
