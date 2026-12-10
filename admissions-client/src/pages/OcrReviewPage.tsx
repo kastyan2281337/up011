@@ -163,6 +163,21 @@ export function OcrReviewPage() {
         </div>
       )}
 
+      {health && health.tesseractAvailable && !health.russianLanguagePackAvailable && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div className="space-y-1">
+              <div className="font-semibold">{health.diagnosticMessage}</div>
+              <p className="text-amber-800">
+                Сам Tesseract работает, но для распознавания русских документов (паспорт, аттестат) нужен языковой файл{' '}
+                <code>rus.traineddata</code> в папке <code>C:\Program Files\Tesseract-OCR\tessdata\</code> (либо выберите Russian language при установке Tesseract).
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
       )}

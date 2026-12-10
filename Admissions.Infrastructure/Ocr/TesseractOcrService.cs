@@ -61,13 +61,33 @@ public class TesseractOcrService : IOcrService
         }
 
         var configuredLangs = _configuration["Ocr:Languages"] ?? "rus+eng";
-        var tessdataPath = _configuration["Ocr:TessdataPath"];
+        string effectiveLangs = configuredLangs;
+        string? langWarning = null;
+        if (configuredLangs.Contains("rus", StringComparison.OrdinalIgnoreCase) && !probe.HasRus)
+        {
+            if (probe.HasEng)
+            {
+                effectiveLangs = "eng";
+                langWarning = "Tesseract OCR найден, но русский языковой пакет (rus.traineddata) не установлен в папке tessdata — распознавание выполнено на английском (eng). Для распознавания кириллицы установите русский пакет при установке Tesseract или скопируйте rus.traineddata в C:\\Program Files\\Tesseract-OCR\\tessdata\\.";
+            }
+            else
+            {
+                return new OcrRawResult(
+                    false,
+                    string.Empty,
+                    null,
+                    "TesseractMissingLanguages",
+                    "Tesseract OCR найден, но в папке tessdata отсутствуют языковые пакеты rus и eng.");
+            }
+        }
+
+        var tessdataPath = ResolveTessdataPath();
 
         var args = new List<string>
         {
             $"\"{absoluteFilePath}\"",
             "stdout",
-            "-l", configuredLangs,
+            "-l", effectiveLangs,
             "--psm", "6"
         };
 
@@ -88,16 +108,18 @@ public class TesseractOcrService : IOcrService
                 $"Tesseract OCR завершился с ошибкой ({exitCode}): {stderr.Trim()}. Проверьте наличие языкового пакета rus.traineddata.");
         }
 
-        var confidence = await TryEstimateConfidenceAsync(executable, absoluteFilePath, configuredLangs, tessdataPath, cancellationToken);
+        var confidence = await TryEstimateConfidenceAsync(executable, absoluteFilePath, effectiveLangs, tessdataPath, cancellationToken);
         var cleanText = stdout.Trim();
+        var warning = langWarning ?? (string.IsNullOrWhiteSpace(cleanText)
+            ? "Текст на изображении не обнаружен. Проверьте качество снимка или заполните поля вручную."
+            : null);
+
         return new OcrRawResult(
             true,
             cleanText,
             confidence,
             "TesseractOCR",
-            string.IsNullOrWhiteSpace(cleanText)
-                ? "Текст на изображении не обнаружен. Проверьте качество снимка или заполните поля вручную."
-                : null);
+            warning);
     }
 
     public async Task<OcrHealthDto> CheckHealthAsync(CancellationToken cancellationToken = default)
@@ -122,12 +144,42 @@ public class TesseractOcrService : IOcrService
 
     private string ResolveExecutablePath()
     {
-        var configured = _configuration["Ocr:TesseractExecutablePath"];
+        var configured = _configuration["Ocr:TesseractExecutablePath"]?.Trim();
         if (!string.IsNullOrWhiteSpace(configured))
-            return configured;
+        {
+            if (File.Exists(configured))
+                return configured;
 
-        var defaultWinPath = @"C:\Program Files\Tesseract-OCR\tesseract.exe";
-        return File.Exists(defaultWinPath) ? defaultWinPath : "tesseract";
+            if (Directory.Exists(configured))
+            {
+                var exeInDir = Path.Combine(configured, "tesseract.exe");
+                if (File.Exists(exeInDir))
+                    return exeInDir;
+            }
+        }
+
+        var candidates = new[]
+        {
+            @"C:\Program Files\Tesseract-OCR\tesseract.exe",
+            @"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Tesseract-OCR\tesseract.exe")
+        };
+
+        foreach (var candidate in candidates)
+        {
+            if (File.Exists(candidate))
+                return candidate;
+        }
+
+        return string.IsNullOrWhiteSpace(configured) ? "tesseract" : configured;
+    }
+
+    private string? ResolveTessdataPath()
+    {
+        var configured = _configuration["Ocr:TessdataPath"]?.Trim();
+        return !string.IsNullOrWhiteSpace(configured) && Directory.Exists(configured)
+            ? configured
+            : null;
     }
 
     private async Task<(bool Available, string? Version, bool HasRus, bool HasEng)> ProbeTesseractAsync(
@@ -144,8 +196,9 @@ public class TesseractOcrService : IOcrService
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault()?.Trim();
 
-            var tessdataArg = !string.IsNullOrWhiteSpace(_configuration["Ocr:TessdataPath"])
-                ? $"--list-langs --tessdata-dir \"{_configuration["Ocr:TessdataPath"]}\""
+            var tessdataPath = ResolveTessdataPath();
+            var tessdataArg = !string.IsNullOrWhiteSpace(tessdataPath)
+                ? $"--list-langs --tessdata-dir \"{tessdataPath}\""
                 : "--list-langs";
 
             var (langCode, langOut, langErr) = await RunProcessAsync(executable, tessdataArg, cancellationToken);
