@@ -11,6 +11,33 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
 
+def configure_models_dir():
+    models_dir = os.environ.get("OCR_MODELS_DIR", "").strip()
+    if not models_dir:
+        return None
+
+    easy_dir = os.path.join(models_dir, "easyocr")
+    paddle_dir = os.path.join(models_dir, "paddleocr")
+    torch_dir = os.path.join(models_dir, "torch")
+    hf_dir = os.path.join(models_dir, "hf")
+    for d in (easy_dir, paddle_dir, torch_dir, hf_dir):
+        os.makedirs(d, exist_ok=True)
+
+    # Redirect model downloads/caches away from C:\Users\<user> to D:
+    os.environ["EASYOCR_MODULE_PATH"] = easy_dir
+    os.environ["TORCH_HOME"] = torch_dir
+    os.environ["PADDLE_HOME"] = paddle_dir
+    os.environ["PADDLEX_HOME"] = paddle_dir
+    os.environ["HF_HOME"] = hf_dir
+    os.environ["HOME"] = paddle_dir
+    os.environ["USERPROFILE"] = paddle_dir
+    return {
+        "easyocr": easy_dir,
+        "paddle": paddle_dir,
+        "torch": torch_dir,
+    }
+
+
 def check_health():
     has_paddle = importlib.util.find_spec("paddleocr") is not None or importlib.util.find_spec("rapidocr_onnxruntime") is not None
     has_easy = importlib.util.find_spec("easyocr") is not None
@@ -21,7 +48,7 @@ def check_health():
     }, ensure_ascii=False))
 
 
-def run_paddle(image_path: str):
+def run_paddle(image_path: str, dirs):
     if importlib.util.find_spec("paddleocr") is not None:
         from paddleocr import PaddleOCR
         ocr = PaddleOCR(use_angle_cls=True, lang="ru", show_log=False)
@@ -68,21 +95,28 @@ def run_paddle(image_path: str):
     print(json.dumps({
         "ok": False,
         "engine": "PaddleOcrUnavailable",
-        "error": "Библиотека PaddleOCR не установлена в Python. Выполните в терминале: pip install paddleocr paddlepaddle (или лёгкий аналог: pip install rapidocr-onnxruntime)."
+        "error": "Библиотека PaddleOCR не установлена в .ocr-env на диске D:. Запустите install-ocr-on-d.bat."
     }, ensure_ascii=False))
 
 
-def run_easyocr(image_path: str):
+def run_easyocr(image_path: str, dirs):
     if importlib.util.find_spec("easyocr") is None:
         print(json.dumps({
             "ok": False,
             "engine": "EasyOcrUnavailable",
-            "error": "Библиотека EasyOCR не установлена в Python. Выполните в терминале: pip install easyocr"
+            "error": "Библиотека EasyOCR не установлена в .ocr-env на диске D:. Запустите install-ocr-on-d.bat."
         }, ensure_ascii=False))
         return
 
     import easyocr
-    reader = easyocr.Reader(["ru", "en"], gpu=False, verbose=False)
+    model_dir = dirs["easyocr"] if dirs else None
+    reader = easyocr.Reader(
+        ["ru", "en"],
+        gpu=False,
+        verbose=False,
+        model_storage_directory=model_dir,
+        user_network_directory=model_dir
+    )
     result = reader.readtext(image_path, detail=1, paragraph=False)
     lines = []
     confs = []
@@ -110,13 +144,14 @@ def main():
         if args.check:
             check_health()
             return
+        dirs = configure_models_dir()
         if not args.image or not os.path.exists(args.image):
             print(json.dumps({"ok": False, "engine": "MissingFile", "error": "Файл изображения не найден."}, ensure_ascii=False))
             return
         if args.engine == "paddleocr":
-            run_paddle(args.image)
+            run_paddle(args.image, dirs)
         else:
-            run_easyocr(args.image)
+            run_easyocr(args.image, dirs)
     except Exception as exc:
         print(json.dumps({
             "ok": False,

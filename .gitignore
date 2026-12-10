@@ -18,6 +18,7 @@ Admissions.Api/uploads/
 Admissions.Api/logs/
 *.log
 .pgdata/
+.ocr-env/
 
 # Frontend
 admissions-client/node_modules/
