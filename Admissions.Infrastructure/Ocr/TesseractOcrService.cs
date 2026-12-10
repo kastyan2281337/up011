@@ -189,7 +189,8 @@ public class TesseractOcrService : IOcrService
         }
 
         var args = $"\"{scriptPath}\" --engine {engine} --image \"{absoluteFilePath}\"";
-        var (code, stdout, stderr) = await RunProcessAsync(pythonExe, args, cancellationToken);
+        var extraEnv = BuildPythonOcrEnvironment();
+        var (code, stdout, stderr) = await RunProcessAsync(pythonExe, args, cancellationToken, extraEnv);
 
         var lastLine = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim();
         if (!string.IsNullOrWhiteSpace(lastLine) && lastLine.StartsWith('{'))
@@ -270,6 +271,27 @@ public class TesseractOcrService : IOcrService
         return Path.Combine(Directory.GetCurrentDirectory(), "Ocr", "ocr_runner.py");
     }
 
+    private Dictionary<string, string>? BuildPythonOcrEnvironment()
+    {
+        var modelsDir = _configuration["Ocr:ModelsDir"]?.Trim();
+        if (string.IsNullOrWhiteSpace(modelsDir))
+        {
+            var localModels = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", ".ocr-env", "models"));
+            if (Directory.Exists(Path.GetDirectoryName(localModels)!))
+                modelsDir = localModels;
+            else if (Directory.Exists(@"D:\"))
+                modelsDir = @"D:\antigravity\up01\.ocr-env\models";
+        }
+
+        if (string.IsNullOrWhiteSpace(modelsDir))
+            return null;
+
+        return new Dictionary<string, string>
+        {
+            ["OCR_MODELS_DIR"] = modelsDir
+        };
+    }
+
     private async Task<string?> ResolvePythonPathAsync(CancellationToken cancellationToken)
     {
         var configured = _configuration["Ocr:PythonExecutablePath"]?.Trim();
@@ -278,6 +300,9 @@ public class TesseractOcrService : IOcrService
 
         var candidates = new[]
         {
+            Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), ".ocr-env", "Scripts", "python.exe")),
+            Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", ".ocr-env", "Scripts", "python.exe")),
+            @"D:\antigravity\up01\.ocr-env\Scripts\python.exe",
             "python",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Python\Python312\python.exe"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Python\Python311\python.exe"),
@@ -412,22 +437,28 @@ public class TesseractOcrService : IOcrService
     private static async Task<(int ExitCode, string StdOut, string StdErr)> RunProcessAsync(
         string fileName,
         string arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Dictionary<string, string>? extraEnvironment = null)
     {
-        using var process = new Process
+        var psi = new ProcessStartInfo
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = fileName,
-                Arguments = arguments,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            }
+            FileName = fileName,
+            Arguments = arguments,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            UseShellExecute = false,
+            CreateNoWindow = true
         };
+
+        if (extraEnvironment != null)
+        {
+            foreach (var kv in extraEnvironment)
+                psi.Environment[kv.Key] = kv.Value;
+        }
+
+        using var process = new Process { StartInfo = psi };
 
         process.Start();
         var stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
