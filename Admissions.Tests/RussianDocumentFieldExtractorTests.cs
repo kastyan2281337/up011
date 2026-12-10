@@ -38,6 +38,26 @@ public class RussianDocumentFieldExtractorTests
     }
 
     [TestMethod]
+    public void ExtractFields_PassportUnlabeledOcrWithSpacedDate_ExtractsNameAndDate()
+    {
+        const string sample = """
+            ПЕТРОВА
+            ЕЛЕНА
+            ВЛАДИМИРОВНА
+            ЖЕН. 06.02. 1978
+            ГОР. КРИВОЙ РОГ
+            """;
+
+        var result = _extractor.ExtractFields(sample, DocumentType.Passport);
+
+        Assert.AreEqual("Петрова", result.LastName);
+        Assert.AreEqual("Елена", result.FirstName);
+        Assert.AreEqual("Владимировна", result.MiddleName);
+        Assert.AreEqual("Female", result.Gender);
+        Assert.AreEqual("1978-02-06", result.BirthDate);
+    }
+
+    [TestMethod]
     public void ExtractFields_Certificate_ExtractsGradesAndComputesAverageScore()
     {
         const string sample = """
