@@ -43,7 +43,7 @@ public partial class RussianDocumentFieldExtractor : IDocumentFieldExtractor
     {
         ExtractCommonPersonalFields(text, result);
 
-        // Passport series & number: 12 34 567890 or 1234 567890
+        // Passport series & number: 12 34 567890, 1234 567890, or "Серия 12 34 Номер 567890"
         var seriesNum = PassportSeriesNumberRegex().Match(text);
         if (seriesNum.Success)
         {
@@ -51,14 +51,22 @@ public partial class RussianDocumentFieldExtractor : IDocumentFieldExtractor
         }
         else
         {
-            var labeledSeries = LabeledValueRegex("Серия").Match(text);
-            var labeledNumber = LabeledValueRegex("Номер").Match(text);
-            if (labeledSeries.Success && labeledNumber.Success)
+            var combined = Regex.Match(text, @"Серия\s*[:№\-]?\s*(\d{2})\s*(\d{2})[,;\s]+Номер\s*[:№\-]?\s*(\d{6})", RegexOptions.IgnoreCase);
+            if (combined.Success)
             {
-                var s = Regex.Replace(labeledSeries.Groups[1].Value, @"\D", "");
-                var n = Regex.Replace(labeledNumber.Groups[1].Value, @"\D", "");
-                if (s.Length == 4 && n.Length == 6)
-                    result.PassportSeriesNumber = $"{s} {n}";
+                result.PassportSeriesNumber = $"{combined.Groups[1].Value}{combined.Groups[2].Value} {combined.Groups[3].Value}";
+            }
+            else
+            {
+                var labeledSeries = Regex.Match(text, @"Серия\s*[:№\-]?\s*(\d{2}\s*\d{2})\b", RegexOptions.IgnoreCase);
+                var labeledNumber = Regex.Match(text, @"Номер\s*[:№\-]?\s*(\d{6})\b", RegexOptions.IgnoreCase);
+                if (labeledSeries.Success && labeledNumber.Success)
+                {
+                    var s = Regex.Replace(labeledSeries.Groups[1].Value, @"\D", "");
+                    var n = Regex.Replace(labeledNumber.Groups[1].Value, @"\D", "");
+                    if (s.Length == 4 && n.Length == 6)
+                        result.PassportSeriesNumber = $"{s} {n}";
+                }
             }
         }
 
