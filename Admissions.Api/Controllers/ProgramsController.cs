@@ -53,22 +53,23 @@ public class ProgramsController : ControllerBase
         if (educationBasis.HasValue)
             query = query.Where(p => p.EducationBasis == educationBasis.Value);
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim().ToLowerInvariant();
-            query = query.Where(p =>
-                p.Name.ToLower().Contains(term) ||
-                p.Code.ToLower().Contains(term) ||
-                p.Organization.ShortName.ToLower().Contains(term));
-        }
-
-        var list = await query
+        var programs = await query
             .OrderBy(p => p.Code)
             .ThenBy(p => p.BaseEducation)
-            .Select(p => MapToDto(p))
             .ToListAsync(ct);
 
-        return Ok(list);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            programs = programs.Where(p =>
+                p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                p.Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                p.Organization.ShortName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                p.Organization.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        return Ok(programs.Select(MapToDto).ToList());
     }
 
     /// <summary>

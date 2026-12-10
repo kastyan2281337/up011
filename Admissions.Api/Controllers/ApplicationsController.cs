@@ -235,19 +235,6 @@ public class ApplicationsController : ControllerBase
             .Include(a => a.Documents)
             .AsQueryable();
 
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var term = query.Search.Trim().ToLowerInvariant();
-            q = q.Where(a =>
-                (a.Applicant.LastName != null && a.Applicant.LastName.ToLower().Contains(term)) ||
-                (a.Applicant.FirstName != null && a.Applicant.FirstName.ToLower().Contains(term)) ||
-                (a.Applicant.MiddleName != null && a.Applicant.MiddleName.ToLower().Contains(term)) ||
-                a.Applicant.User.Email.ToLower().Contains(term) ||
-                (a.Applicant.Snils != null && a.Applicant.Snils.ToLower().Contains(term)) ||
-                a.Program.Code.ToLower().Contains(term) ||
-                a.Program.Name.ToLower().Contains(term));
-        }
-
         if (query.ProgramId.HasValue)
             q = q.Where(a => a.ProgramId == query.ProgramId.Value);
 
@@ -284,8 +271,32 @@ public class ApplicationsController : ControllerBase
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
 
-        var total = await q.CountAsync(ct);
-        var items = await q.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        int total;
+        List<Domain.Entities.Application> items;
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            // Perform Unicode-safe case-insensitive Cyrillic matching independently of PostgreSQL LC_CTYPE locale
+            var term = query.Search.Trim();
+            var allFiltered = await q.ToListAsync(ct);
+            var matched = allFiltered.Where(a =>
+                (!string.IsNullOrEmpty(a.Applicant.LastName) && a.Applicant.LastName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrEmpty(a.Applicant.FirstName) && a.Applicant.FirstName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrEmpty(a.Applicant.MiddleName) && a.Applicant.MiddleName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                a.Applicant.User.Email.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(a.Applicant.Snils) && a.Applicant.Snils.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                a.Program.Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                a.Program.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            total = matched.Count;
+            items = matched.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        }
+        else
+        {
+            total = await q.CountAsync(ct);
+            items = await q.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        }
 
         return Ok(new PagedResult<ApplicationListItemDto>
         {
