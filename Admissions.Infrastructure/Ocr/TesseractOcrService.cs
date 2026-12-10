@@ -12,8 +12,8 @@ public class TesseractOcrService : IOcrService
 {
     private const string InstallGuide =
         "• Tesseract (встроенный CLI): winget install UB-Mannheim.TesseractOCR (выберите Russian script/language).\n" +
-        "• PaddleOCR (Python, рекомендуется для паспортов РФ): pip install paddleocr paddlepaddle (или rapidocr-onnxruntime).\n" +
-        "• EasyOCR (Python, ru+en): pip install easyocr.";
+        "• EasyOCR (Python, ru+en): python -m pip install easyocr (или install-ocr-on-d.bat).\n" +
+        "• RapidOCR / PaddleOCR (Python, кириллица): python -m pip install rapidocr onnxruntime.";
 
     private readonly IConfiguration _configuration;
     private readonly IExternalAiStructuringService _externalAi;
@@ -246,7 +246,8 @@ public class TesseractOcrService : IOcrService
 
         try
         {
-            var (code, stdout, _) = await RunProcessAsync(pythonExe, $"\"{scriptPath}\" --check", cancellationToken);
+            var extraEnv = BuildPythonOcrEnvironment();
+            var (code, stdout, _) = await RunProcessAsync(pythonExe, $"\"{scriptPath}\" --check", cancellationToken, extraEnv);
             if (code != 0) return (true, false, false);
 
             var line = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim();

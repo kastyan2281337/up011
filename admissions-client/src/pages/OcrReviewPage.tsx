@@ -187,7 +187,7 @@ export function OcrReviewPage() {
           </div>
           {(!health.paddleOcrAvailable || !health.easyOcrAvailable) && (
             <span className="text-slate-500">
-              Для сравнения установите в терминале: <code>pip install easyocr</code> / <code>pip install rapidocr-onnxruntime</code>
+              Для сравнения запустите: <code>install-ocr-on-d.bat</code> (ставит <code>easyocr</code> и <code>rapidocr onnxruntime</code> на диск D:)
             </span>
           )}
         </div>
