@@ -109,7 +109,7 @@ public class ApplicationConfiguration : IEntityTypeConfiguration<Domain.Entities
     {
         builder.ToTable("Applications", t =>
         {
-            t.HasCheckConstraint("CK_Applications_Priority_Positive", "\"Priority\" >= 1");
+            t.HasCheckConstraint("CK_Applications_Priority_Positive", "`Priority` >= 1");
         });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
@@ -167,7 +167,7 @@ public class RecognizedDataConfiguration : IEntityTypeConfiguration<RecognizedDa
         builder.ToTable("RecognizedData");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.ExtractedText).IsRequired();
-        builder.Property(x => x.RecognizedFields).HasColumnType("jsonb").IsRequired();
+        builder.Property(x => x.RecognizedFields).HasColumnType("longtext").IsRequired();
         builder.Property(x => x.EngineUsed).HasMaxLength(100);
         builder.HasIndex(x => x.DocumentId).IsUnique();
 

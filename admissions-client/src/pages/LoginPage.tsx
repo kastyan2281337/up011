@@ -83,7 +83,7 @@ export function LoginPage() {
       </div>
 
       <div className="card border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600">
-        <div className="mb-2 font-semibold text-slate-800">Демонстрационные учётные записи (PostgreSQL Seed):</div>
+        <div className="mb-2 font-semibold text-slate-800">Демонстрационные учётные записи (Seed в БД):</div>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span>Абитуриент: <code>ivanov@applicant.local</code> / <code>Applicant123!</code></span>

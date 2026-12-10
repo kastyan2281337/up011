@@ -8,10 +8,11 @@ public class AdmissionsDbContextFactory : IDesignTimeDbContextFactory<Admissions
     public AdmissionsDbContext CreateDbContext(string[] args)
     {
         var conn = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
-                   ?? "Host=localhost;Port=5432;Database=admissions_db;Username=postgres;Password=postgres";
+                   ?? "Server=127.0.0.1;Port=3306;Database=admissions_db;User=root;Password=;CharSet=utf8mb4;";
 
         var optionsBuilder = new DbContextOptionsBuilder<AdmissionsDbContext>();
-        optionsBuilder.UseNpgsql(conn, b => b.MigrationsAssembly(typeof(AdmissionsDbContext).Assembly.FullName));
+        var serverVersion = new MySqlServerVersion(new Version(8, 0, 30));
+        optionsBuilder.UseMySql(conn, serverVersion, b => b.MigrationsAssembly(typeof(AdmissionsDbContext).Assembly.FullName));
         return new AdmissionsDbContext(optionsBuilder.Options);
     }
 }
