@@ -5,7 +5,7 @@ namespace Admissions.Application.DTOs.Catalog;
 
 public class OrganizationDto
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string ShortName { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
@@ -36,8 +36,8 @@ public class UpsertOrganizationRequestDto
 
 public class ProgramDto
 {
-    public Guid Id { get; set; }
-    public Guid OrganizationId { get; set; }
+    public int Id { get; set; }
+    public int OrganizationId { get; set; }
     public string OrganizationName { get; set; } = string.Empty;
     public string OrganizationShortName { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
@@ -58,7 +58,7 @@ public class ProgramDto
 public class UpsertProgramRequestDto
 {
     [Required]
-    public Guid OrganizationId { get; set; }
+    public int OrganizationId { get; set; }
 
     [Required]
     [MaxLength(250)]

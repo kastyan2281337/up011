@@ -4,9 +4,9 @@ namespace Admissions.Domain.Entities;
 
 public class User
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     public string Email { get; set; } = string.Empty;
-    public string PasswordHash { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
     public UserRole Role { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -17,8 +17,8 @@ public class User
 
 public class Applicant
 {
-    public Guid Id { get; set; }
-    public Guid UserId { get; set; }
+    public int Id { get; set; }
+    public int UserId { get; set; }
     public string? LastName { get; set; }
     public string? FirstName { get; set; }
     public string? MiddleName { get; set; }
@@ -47,8 +47,8 @@ public class Applicant
 
 public class Employee
 {
-    public Guid Id { get; set; }
-    public Guid UserId { get; set; }
+    public int Id { get; set; }
+    public int UserId { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string? Position { get; set; }
     public string? Department { get; set; }

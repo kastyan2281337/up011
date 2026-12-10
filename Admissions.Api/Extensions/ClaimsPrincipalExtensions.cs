@@ -6,10 +6,10 @@ namespace Admissions.Api.Extensions;
 
 public static class ClaimsPrincipalExtensions
 {
-    public static Guid GetUserId(this ClaimsPrincipal user)
+    public static int GetUserId(this ClaimsPrincipal user)
     {
         var raw = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
-        if (!Guid.TryParse(raw, out var id))
+        if (!int.TryParse(raw, out var id))
             throw new ApiException(401, "Недействительный токен авторизации.", "unauthorized");
         return id;
     }

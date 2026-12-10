@@ -11,18 +11,18 @@ namespace Admissions.Tests;
 public class PasswordAndJwtTests
 {
     [TestMethod]
-    public void BcryptHasher_ShouldHashAndVerifyCorrectly()
+    public void PlainTextPasswordService_ShouldStoreAndVerifyExactly()
     {
-        var hasher = new BcryptPasswordHasher();
-        var hash = hasher.Hash("StrongPass123!");
+        var hasher = new PlainTextPasswordHasher();
+        var stored = hasher.Hash("StrongPass123!");
 
-        Assert.AreNotEqual("StrongPass123!", hash);
-        Assert.IsTrue(hasher.Verify("StrongPass123!", hash));
-        Assert.IsFalse(hasher.Verify("WrongPass!", hash));
+        Assert.AreEqual("StrongPass123!", stored);
+        Assert.IsTrue(hasher.Verify("StrongPass123!", stored));
+        Assert.IsFalse(hasher.Verify("WrongPass!", stored));
     }
 
     [TestMethod]
-    public void JwtGenerator_ShouldProduceTokenWithExpectedRoleAndEmail()
+    public void JwtGenerator_ShouldProduceTokenWithIntIdRoleAndEmail()
     {
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -37,7 +37,7 @@ public class PasswordAndJwtTests
         var generator = new JwtTokenGenerator(config);
         var user = new User
         {
-            Id = Guid.NewGuid(),
+            Id = 2,
             Email = "test@admissions.local",
             Role = UserRole.Officer
         };
@@ -47,7 +47,7 @@ public class PasswordAndJwtTests
         Assert.IsTrue(expiresAt > DateTime.UtcNow);
 
         var parsed = new JwtSecurityTokenHandler().ReadJwtToken(token);
-        Assert.AreEqual(user.Id.ToString(), parsed.Claims.First(c => c.Type == ClaimTypes.NameIdentifier).Value);
+        Assert.AreEqual("2", parsed.Claims.First(c => c.Type == ClaimTypes.NameIdentifier).Value);
         Assert.AreEqual("Officer", parsed.Claims.First(c => c.Type == ClaimTypes.Role).Value);
         Assert.AreEqual("test@admissions.local", parsed.Claims.First(c => c.Type == ClaimTypes.Email).Value);
     }

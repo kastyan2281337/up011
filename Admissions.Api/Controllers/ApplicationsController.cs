@@ -85,7 +85,6 @@ public class ApplicationsController : ControllerBase
 
         var entity = new Domain.Entities.Application
         {
-            Id = Guid.NewGuid(),
             ApplicantId = applicant.Id,
             ProgramId = program.Id,
             Priority = priority,
@@ -108,12 +107,12 @@ public class ApplicationsController : ControllerBase
     /// <summary>
     /// Обновление приоритета, отметки об оригинале аттестата или комментария в черновике/исправляемом заявлении.
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id:int}")]
     [Authorize(Roles = "Applicant")]
     [ProducesResponseType(typeof(ApplicationListItemDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApplicationListItemDto>> Update(
-        Guid id,
+        int id,
         [FromBody] UpdateApplicationRequestDto request,
         CancellationToken ct)
     {
@@ -143,12 +142,12 @@ public class ApplicationsController : ControllerBase
     /// <summary>
     /// Отправка заявления в приёмную комиссию (проверяет анкету, обязательные документы СПО и подтверждение OCR).
     /// </summary>
-    [HttpPost("{id:guid}/submit")]
+    [HttpPost("{id:int}/submit")]
     [Authorize(Roles = "Applicant")]
     [ProducesResponseType(typeof(ApplicationListItemDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<ApplicationListItemDto>> Submit(Guid id, CancellationToken ct)
+    public async Task<ActionResult<ApplicationListItemDto>> Submit(int id, CancellationToken ct)
     {
         var userId = User.GetUserId();
         var app = await _db.Applications
@@ -177,7 +176,6 @@ public class ApplicationsController : ControllerBase
 
         _db.ApplicationHistory.Add(new ApplicationHistory
         {
-            Id = Guid.NewGuid(),
             ApplicationId = app.Id,
             OldStatus = oldStatus,
             NewStatus = ApplicationStatus.Submitted,
@@ -196,11 +194,11 @@ public class ApplicationsController : ControllerBase
     /// <summary>
     /// Удаление черновика заявления абитуриентом.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id:int}")]
     [Authorize(Roles = "Applicant")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var userId = User.GetUserId();
         var app = await _db.Applications
@@ -310,12 +308,12 @@ public class ApplicationsController : ControllerBase
     /// <summary>
     /// Детальный просмотр заявления, анкеты абитуриента, прикреплённых документов, OCR-данных и истории статусов.
     /// </summary>
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id:int}")]
     [Authorize]
     [ProducesResponseType(typeof(ApplicationDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ApplicationDetailDto>> GetById(Guid id, CancellationToken ct)
+    public async Task<ActionResult<ApplicationDetailDto>> GetById(int id, CancellationToken ct)
     {
         var userId = User.GetUserId();
         var role = User.GetUserRole();
@@ -361,12 +359,12 @@ public class ApplicationsController : ControllerBase
     /// <summary>
     /// Изменение статуса заявления и добавление комментария (только сотрудник приёмной комиссии или администратор).
     /// </summary>
-    [HttpPatch("{id:guid}/status")]
+    [HttpPatch("{id:int}/status")]
     [Authorize(Roles = "Officer,Admin")]
     [ProducesResponseType(typeof(ApplicationListItemDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ApplicationListItemDto>> ChangeStatus(
-        Guid id,
+        int id,
         [FromBody] ChangeApplicationStatusRequestDto request,
         CancellationToken ct)
     {
@@ -396,7 +394,6 @@ public class ApplicationsController : ControllerBase
         var actorName = actor.Employee?.FullName ?? actor.Email;
         _db.ApplicationHistory.Add(new ApplicationHistory
         {
-            Id = Guid.NewGuid(),
             ApplicationId = app.Id,
             OldStatus = oldStatus,
             NewStatus = request.NewStatus,
@@ -417,7 +414,7 @@ public class ApplicationsController : ControllerBase
     [Authorize]
     [ProducesResponseType(typeof(IReadOnlyList<CompetitiveRankingItemDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CompetitiveRankingItemDto>>> GetRanking(
-        [FromQuery] Guid? programId,
+        [FromQuery] int? programId,
         [FromQuery] EducationBasis? educationBasis,
         [FromQuery] bool originalOnly = false,
         CancellationToken ct = default)

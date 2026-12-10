@@ -24,7 +24,7 @@ public static class DependencyInjection
                 mysql.MigrationsAssembly(typeof(AdmissionsDbContext).Assembly.FullName)));
 
         services.AddScoped<IAdmissionsDbContext>(sp => sp.GetRequiredService<AdmissionsDbContext>());
-        services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
+        services.AddSingleton<IPasswordHasher, PlainTextPasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddHttpClient("OpenAI");
