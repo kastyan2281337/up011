@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using Admissions.Application.DTOs.Ocr;
 using Admissions.Application.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -88,7 +89,7 @@ public class TesseractOcrService : IOcrService
             $"\"{absoluteFilePath}\"",
             "stdout",
             "-l", effectiveLangs,
-            "--psm", "6"
+            "--psm", "3"
         };
 
         if (!string.IsNullOrWhiteSpace(tessdataPath))
@@ -224,7 +225,7 @@ public class TesseractOcrService : IOcrService
         try
         {
             var extra = !string.IsNullOrWhiteSpace(tessdataPath) ? $" --tessdata-dir \"{tessdataPath}\"" : string.Empty;
-            var (code, tsv, _) = await RunProcessAsync(executable, $"\"{filePath}\" stdout -l {langs} --psm 6{extra} tsv", cancellationToken);
+            var (code, tsv, _) = await RunProcessAsync(executable, $"\"{filePath}\" stdout -l {langs} --psm 3{extra} tsv", cancellationToken);
             if (code != 0 || string.IsNullOrWhiteSpace(tsv)) return null;
 
             var confs = new List<double>();
@@ -261,6 +262,8 @@ public class TesseractOcrService : IOcrService
                 Arguments = arguments,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
                 UseShellExecute = false,
                 CreateNoWindow = true
             }
