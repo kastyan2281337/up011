@@ -26,6 +26,7 @@ export function OcrReviewPage() {
 
   const [allowExternalAiConsent, setAllowExternalAiConsent] = useState(false);
   const [applyToProfile, setApplyToProfile] = useState(true);
+  const [engine, setEngine] = useState<'auto' | 'paddleocr' | 'easyocr' | 'tesseract'>('auto');
 
   const [loading, setLoading] = useState(true);
   const [runningOcr, setRunningOcr] = useState(false);
@@ -79,6 +80,7 @@ export function OcrReviewPage() {
     setRunningOcr(true);
     try {
       const res = await apiClient.post<RecognizedData>(`/ocr/documents/${selectedDocId}/recognize`, {
+        engine,
         allowExternalAiConsent,
       });
       setRecognized(res);
@@ -151,7 +153,47 @@ export function OcrReviewPage() {
         </p>
       </div>
 
-      {health && !health.tesseractAvailable && (
+      {health && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-slate-700">Движки OCR:</span>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                health.paddleOcrAvailable
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-slate-200 bg-slate-100 text-slate-600'
+              }`}
+            >
+              PaddleOCR: {health.paddleOcrAvailable ? 'готов' : 'не установлен'}
+            </span>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                health.easyOcrAvailable
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-slate-200 bg-slate-100 text-slate-600'
+              }`}
+            >
+              EasyOCR: {health.easyOcrAvailable ? 'готов' : 'не установлен'}
+            </span>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                health.tesseractAvailable && health.russianLanguagePackAvailable
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}
+            >
+              Tesseract: {health.tesseractAvailable ? (health.russianLanguagePackAvailable ? 'готов (rus)' : 'без rus') : 'не найден'}
+            </span>
+          </div>
+          {(!health.paddleOcrAvailable || !health.easyOcrAvailable) && (
+            <span className="text-slate-500">
+              Для сравнения установите в терминале: <code>pip install easyocr</code> / <code>pip install rapidocr-onnxruntime</code>
+            </span>
+          )}
+        </div>
+      )}
+
+      {health && !health.tesseractAvailable && !health.paddleOcrAvailable && !health.easyOcrAvailable && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -192,7 +234,7 @@ export function OcrReviewPage() {
       ) : (
         <>
           <div className="card space-y-4 p-5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div className="flex-1">
                 <label className="label-text">Документ для распознавания и проверки</label>
                 <select
@@ -207,11 +249,24 @@ export function OcrReviewPage() {
                   ))}
                 </select>
               </div>
+              <div className="w-full lg:w-64">
+                <label className="label-text">Движок OCR</label>
+                <select
+                  className="input-field"
+                  value={engine}
+                  onChange={(e) => setEngine(e.target.value as typeof engine)}
+                >
+                  <option value="auto">Авто (лучший доступный)</option>
+                  <option value="paddleocr">PaddleOCR / RapidOCR</option>
+                  <option value="easyocr">EasyOCR (ru+en)</option>
+                  <option value="tesseract">Tesseract OCR</option>
+                </select>
+              </div>
               <button
                 type="button"
                 disabled={runningOcr || !selectedDocId}
                 onClick={() => void handleRunOcr()}
-                className="btn-primary"
+                className="btn-primary shrink-0"
               >
                 <FileScan className="h-4 w-4" />
                 {runningOcr ? 'Распознавание...' : 'Запустить распознавание'}
