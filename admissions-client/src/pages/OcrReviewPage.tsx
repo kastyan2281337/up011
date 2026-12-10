@@ -19,7 +19,7 @@ export function OcrReviewPage() {
   const { documentId: routeDocId } = useParams<{ documentId?: string }>();
 
   const [docs, setDocs] = useState<DocumentItem[]>([]);
-  const [selectedDocId, setSelectedDocId] = useState<string>('');
+  const [selectedDocId, setSelectedDocId] = useState<number | ''>('');
   const [health, setHealth] = useState<OcrHealth | null>(null);
   const [recognized, setRecognized] = useState<RecognizedData | null>(null);
   const [fields, setFields] = useState<RecognizedFields>(EMPTY_FIELDS);
@@ -41,8 +41,9 @@ export function OcrReviewPage() {
       .then(([lib, h]) => {
         setDocs(lib);
         setHealth(h);
+        const parsedRouteId = routeDocId ? Number(routeDocId) : undefined;
         const initialId =
-          routeDocId && lib.some((d) => d.id === routeDocId) ? routeDocId : lib[0]?.id || '';
+          parsedRouteId && lib.some((d) => d.id === parsedRouteId) ? parsedRouteId : lib[0]?.id || '';
         setSelectedDocId(initialId);
         const initialDoc = lib.find((d) => d.id === initialId);
         if (initialDoc?.recognizedData) {
@@ -54,7 +55,7 @@ export function OcrReviewPage() {
       .finally(() => setLoading(false));
   }, [routeDocId]);
 
-  const handleSelectDoc = async (docId: string) => {
+  const handleSelectDoc = async (docId: number | '') => {
     setSelectedDocId(docId);
     setError(null);
     setSuccess(null);
@@ -182,7 +183,7 @@ export function OcrReviewPage() {
                 <select
                   className="input-field"
                   value={selectedDocId}
-                  onChange={(e) => void handleSelectDoc(e.target.value)}
+                  onChange={(e) => void handleSelectDoc(e.target.value ? Number(e.target.value) : '')}
                 >
                   {docs.map((d) => (
                     <option key={d.id} value={d.id}>
