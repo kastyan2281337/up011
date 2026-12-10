@@ -6,7 +6,7 @@ namespace Admissions.Application.DTOs.Applications;
 public class CreateApplicationRequestDto
 {
     [Required]
-    public Guid ProgramId { get; set; }
+    public int ProgramId { get; set; }
 
     [Range(1, 20)]
     public int? Priority { get; set; }
@@ -40,8 +40,8 @@ public class ChangeApplicationStatusRequestDto
 public class ApplicationFilterQuery
 {
     public string? Search { get; set; }
-    public Guid? ProgramId { get; set; }
-    public Guid? OrganizationId { get; set; }
+    public int? ProgramId { get; set; }
+    public int? OrganizationId { get; set; }
     public ApplicationStatus? Status { get; set; }
     public EducationBase? BaseEducation { get; set; }
     public EducationBasis? EducationBasis { get; set; }
@@ -54,13 +54,13 @@ public class ApplicationFilterQuery
 
 public class ApplicationListItemDto
 {
-    public Guid Id { get; set; }
-    public Guid ApplicantId { get; set; }
+    public int Id { get; set; }
+    public int ApplicantId { get; set; }
     public string ApplicantFullName { get; set; } = string.Empty;
     public string ApplicantEmail { get; set; } = string.Empty;
     public string? Snils { get; set; }
     public decimal? AverageCertificateScore { get; set; }
-    public Guid ProgramId { get; set; }
+    public int ProgramId { get; set; }
     public string ProgramCode { get; set; } = string.Empty;
     public string ProgramName { get; set; } = string.Empty;
     public string OrganizationShortName { get; set; } = string.Empty;
@@ -79,10 +79,10 @@ public class ApplicationListItemDto
 
 public class ApplicationHistoryDto
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     public ApplicationStatus OldStatus { get; set; }
     public ApplicationStatus NewStatus { get; set; }
-    public Guid ChangedBy { get; set; }
+    public int ChangedBy { get; set; }
     public string ChangedByName { get; set; } = string.Empty;
     public DateTime ChangedAt { get; set; }
     public string? Comment { get; set; }
@@ -91,11 +91,11 @@ public class ApplicationHistoryDto
 public class CompetitiveRankingItemDto
 {
     public int Rank { get; set; }
-    public Guid ApplicationId { get; set; }
-    public Guid ApplicantId { get; set; }
+    public int ApplicationId { get; set; }
+    public int ApplicantId { get; set; }
     public string ApplicantDisplay { get; set; } = string.Empty;
     public string? SnilsMasked { get; set; }
-    public Guid ProgramId { get; set; }
+    public int ProgramId { get; set; }
     public string ProgramCode { get; set; } = string.Empty;
     public string ProgramName { get; set; } = string.Empty;
     public EducationBasis EducationBasis { get; set; }

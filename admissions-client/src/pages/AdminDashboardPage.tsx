@@ -27,7 +27,7 @@ export function AdminDashboardPage() {
 
   const [newOrg, setNewOrg] = useState({ name: '', shortName: '', city: '', address: '' });
   const [newProgram, setNewProgram] = useState({
-    organizationId: '',
+    organizationId: 0,
     code: '',
     name: '',
     baseEducation: 'Grade9' as EducationBase,
@@ -88,7 +88,7 @@ export function AdminDashboardPage() {
     }
   };
 
-  const handleDeleteOrg = async (id: string) => {
+  const handleDeleteOrg = async (id: number) => {
     setError(null);
     try {
       await apiClient.delete(`/organizations/${id}`);
@@ -144,7 +144,7 @@ export function AdminDashboardPage() {
     }
   };
 
-  const handleDeleteProgram = async (id: string) => {
+  const handleDeleteProgram = async (id: number) => {
     setError(null);
     try {
       await apiClient.delete(`/programs/${id}`);
@@ -311,7 +311,7 @@ export function AdminDashboardPage() {
                   required
                   className="input-field"
                   value={newProgram.organizationId}
-                  onChange={(e) => setNewProgram({ ...newProgram, organizationId: e.target.value })}
+                  onChange={(e) => setNewProgram({ ...newProgram, organizationId: Number(e.target.value) })}
                 >
                   {orgs.map((o) => (
                     <option key={o.id} value={o.id}>

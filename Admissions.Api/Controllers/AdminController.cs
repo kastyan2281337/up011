@@ -115,24 +115,24 @@ public class AdminController : ControllerBase
 
         var user = new User
         {
-            Id = Guid.NewGuid(),
             Email = email,
-            PasswordHash = _hasher.Hash(request.Password),
+            Password = _hasher.Hash(request.Password),
             Role = request.Role,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
 
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(ct);
+
         var emp = new Employee
         {
-            Id = Guid.NewGuid(),
             UserId = user.Id,
             FullName = request.FullName.Trim(),
             Position = string.IsNullOrWhiteSpace(request.Position) ? null : request.Position.Trim(),
             Department = string.IsNullOrWhiteSpace(request.Department) ? null : request.Department.Trim()
         };
 
-        _db.Users.Add(user);
         _db.Employees.Add(emp);
         await _db.SaveChangesAsync(ct);
 
@@ -153,12 +153,12 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Изменение статуса активности, роли или должности пользователя.
     /// </summary>
-    [HttpPut("users/{id:guid}")]
+    [HttpPut("users/{id:int}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(UserManagementDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserManagementDto>> UpdateUser(
-        Guid id,
+        int id,
         [FromBody] UpdateUserRoleStatusDto request,
         CancellationToken ct)
     {
@@ -181,7 +181,6 @@ public class AdminController : ControllerBase
         {
             user.Employee = new Employee
             {
-                Id = Guid.NewGuid(),
                 UserId = user.Id,
                 FullName = request.FullName.Trim(),
                 Position = request.Position?.Trim(),
@@ -218,7 +217,7 @@ public class AdminController : ControllerBase
     public async Task<ActionResult<SystemSettingsDto>> GetSettings(CancellationToken ct)
     {
         var setting = await _db.SystemSettings.FirstOrDefaultAsync(ct)
-            ?? new SystemSetting { Id = Guid.NewGuid() };
+            ?? new SystemSetting();
 
         return Ok(new SystemSettingsDto
         {
@@ -245,7 +244,7 @@ public class AdminController : ControllerBase
         var setting = await _db.SystemSettings.FirstOrDefaultAsync(ct);
         if (setting == null)
         {
-            setting = new SystemSetting { Id = Guid.NewGuid() };
+            setting = new SystemSetting();
             _db.SystemSettings.Add(setting);
         }
 

@@ -86,7 +86,7 @@ export function ApplicationStatusPage() {
     }
   };
 
-  const handleSubmit = async (id: string) => {
+  const handleSubmit = async (id: number) => {
     setError(null);
     setSuccess(null);
     try {
@@ -98,7 +98,7 @@ export function ApplicationStatusPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: number) => {
     setError(null);
     setSuccess(null);
     try {
@@ -110,7 +110,7 @@ export function ApplicationStatusPage() {
     }
   };
 
-  const selectDetail = async (id: string) => {
+  const selectDetail = async (id: number) => {
     try {
       const detail = await apiClient.get<ApplicationDetail>(`/applications/${id}`);
       setSelectedDetail(detail);

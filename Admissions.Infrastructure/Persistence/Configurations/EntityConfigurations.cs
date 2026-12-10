@@ -10,8 +10,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
     {
         builder.ToTable("Users");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.Email).IsRequired().HasMaxLength(200);
-        builder.Property(x => x.PasswordHash).IsRequired().HasMaxLength(255);
+        builder.Property(x => x.Password).IsRequired().HasMaxLength(255);
         builder.Property(x => x.Role).HasConversion<string>().HasMaxLength(30);
         builder.HasIndex(x => x.Email).IsUnique();
     }
@@ -23,6 +24,7 @@ public class ApplicantConfiguration : IEntityTypeConfiguration<Applicant>
     {
         builder.ToTable("Applicants");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.LastName).HasMaxLength(100);
         builder.Property(x => x.FirstName).HasMaxLength(100);
         builder.Property(x => x.MiddleName).HasMaxLength(100);
@@ -54,6 +56,7 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
     {
         builder.ToTable("Employees");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.FullName).IsRequired().HasMaxLength(200);
         builder.Property(x => x.Position).HasMaxLength(150);
         builder.Property(x => x.Department).HasMaxLength(150);
@@ -72,6 +75,7 @@ public class EducationalOrganizationConfiguration : IEntityTypeConfiguration<Edu
     {
         builder.ToTable("EducationalOrganizations");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.Name).IsRequired().HasMaxLength(300);
         builder.Property(x => x.ShortName).IsRequired().HasMaxLength(100);
         builder.Property(x => x.City).IsRequired().HasMaxLength(120);
@@ -85,6 +89,7 @@ public class StudyProgramConfiguration : IEntityTypeConfiguration<StudyProgram>
     {
         builder.ToTable("Programs");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.Name).IsRequired().HasMaxLength(250);
         builder.Property(x => x.Code).IsRequired().HasMaxLength(30);
         builder.Property(x => x.EducationLevel).IsRequired().HasMaxLength(50);
@@ -112,6 +117,7 @@ public class ApplicationConfiguration : IEntityTypeConfiguration<Domain.Entities
             t.HasCheckConstraint("CK_Applications_Priority_Positive", "`Priority` >= 1");
         });
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.Comment).HasMaxLength(1000);
 
@@ -137,6 +143,7 @@ public class DocumentConfiguration : IEntityTypeConfiguration<Document>
     {
         builder.ToTable("Documents");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.DocumentType).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.FileName).IsRequired().HasMaxLength(255);
         builder.Property(x => x.StoredFileName).IsRequired().HasMaxLength(255);
@@ -166,6 +173,7 @@ public class RecognizedDataConfiguration : IEntityTypeConfiguration<RecognizedDa
     {
         builder.ToTable("RecognizedData");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.ExtractedText).IsRequired();
         builder.Property(x => x.RecognizedFields).HasColumnType("longtext").IsRequired();
         builder.Property(x => x.EngineUsed).HasMaxLength(100);
@@ -184,6 +192,7 @@ public class ApplicationHistoryConfiguration : IEntityTypeConfiguration<Applicat
     {
         builder.ToTable("ApplicationHistory");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.OldStatus).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.NewStatus).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.ChangedByName).IsRequired().HasMaxLength(200);
@@ -209,6 +218,7 @@ public class SystemSettingConfiguration : IEntityTypeConfiguration<SystemSetting
     {
         builder.ToTable("SystemSettings");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.CampaignName).IsRequired().HasMaxLength(200);
     }
 }

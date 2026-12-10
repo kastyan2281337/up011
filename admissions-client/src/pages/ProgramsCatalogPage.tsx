@@ -31,7 +31,7 @@ export function ProgramsCatalogPage() {
   const [search, setSearch] = useState('');
 
   const [originalSelected, setOriginalSelected] = useState(false);
-  const [creatingProgramId, setCreatingProgramId] = useState<string | null>(null);
+  const [creatingProgramId, setCreatingProgramId] = useState<number | null>(null);
 
   const loadPrograms = async () => {
     setLoading(true);
@@ -62,7 +62,7 @@ export function ProgramsCatalogPage() {
     void loadPrograms();
   }, [organizationId, baseEducation, educationForm, educationBasis]);
 
-  const handleApply = async (programId: string) => {
+  const handleApply = async (programId: number) => {
     if (!user) {
       navigate('/register');
       return;

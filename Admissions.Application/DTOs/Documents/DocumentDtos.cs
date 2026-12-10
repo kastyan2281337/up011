@@ -8,9 +8,9 @@ namespace Admissions.Application.DTOs.Documents;
 
 public class DocumentDto
 {
-    public Guid Id { get; set; }
-    public Guid ApplicantId { get; set; }
-    public Guid ApplicationId { get; set; }
+    public int Id { get; set; }
+    public int ApplicantId { get; set; }
+    public int ApplicationId { get; set; }
     public DocumentType DocumentType { get; set; }
     public string FileName { get; set; } = string.Empty;
     public string ContentType { get; set; } = string.Empty;
@@ -25,10 +25,10 @@ public class DocumentDto
 public class AttachExistingDocumentRequestDto
 {
     [Required]
-    public Guid ApplicationId { get; set; }
+    public int ApplicationId { get; set; }
 
     [Required]
-    public Guid SourceDocumentId { get; set; }
+    public int SourceDocumentId { get; set; }
 }
 
 public class VerifyDocumentRequestDto

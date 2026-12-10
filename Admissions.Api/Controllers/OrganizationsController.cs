@@ -52,11 +52,11 @@ public class OrganizationsController : ControllerBase
     /// <summary>
     /// Получение образовательной организации по идентификатору.
     /// </summary>
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id:int}")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<OrganizationDto>> GetById(Guid id, CancellationToken ct)
+    public async Task<ActionResult<OrganizationDto>> GetById(int id, CancellationToken ct)
     {
         var o = await _db.EducationalOrganizations
             .Include(x => x.Programs)
@@ -86,7 +86,6 @@ public class OrganizationsController : ControllerBase
     {
         var entity = new EducationalOrganization
         {
-            Id = Guid.NewGuid(),
             Name = request.Name.Trim(),
             ShortName = request.ShortName.Trim(),
             City = request.City.Trim(),
@@ -114,11 +113,11 @@ public class OrganizationsController : ControllerBase
     /// <summary>
     /// Обновление данных образовательной организации (только администратор).
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id:int}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<OrganizationDto>> Update(Guid id, [FromBody] UpsertOrganizationRequestDto request, CancellationToken ct)
+    public async Task<ActionResult<OrganizationDto>> Update(int id, [FromBody] UpsertOrganizationRequestDto request, CancellationToken ct)
     {
         var entity = await _db.EducationalOrganizations.Include(x => x.Programs).FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new ApiException(404, "Образовательная организация не найдена.", "organization_not_found");
@@ -146,11 +145,11 @@ public class OrganizationsController : ControllerBase
     /// <summary>
     /// Удаление образовательной организации (только администратор, если нет привязанных специальностей).
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id:int}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var entity = await _db.EducationalOrganizations.Include(x => x.Programs).FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new ApiException(404, "Образовательная организация не найдена.", "organization_not_found");

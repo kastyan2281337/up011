@@ -49,11 +49,11 @@ public class OcrController : ControllerBase
     /// <summary>
     /// Запуск OCR-распознавания и извлечения полей для загруженного документа. AI не изменяет статус заявления.
     /// </summary>
-    [HttpPost("documents/{documentId:guid}/recognize")]
+    [HttpPost("documents/{documentId:int}/recognize")]
     [ProducesResponseType(typeof(RecognizedDataDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RecognizedDataDto>> Recognize(
-        Guid documentId,
+        int documentId,
         [FromBody] RunOcrRequestDto? request,
         CancellationToken ct)
     {
@@ -94,7 +94,6 @@ public class OcrController : ControllerBase
         {
             doc.RecognizedData = new RecognizedData
             {
-                Id = Guid.NewGuid(),
                 DocumentId = doc.Id,
                 ExtractedText = rawResult.ExtractedText,
                 RecognizedFields = fieldsJson,
@@ -126,10 +125,10 @@ public class OcrController : ControllerBase
     /// <summary>
     /// Получение ранее распознанных данных по документу.
     /// </summary>
-    [HttpGet("documents/{documentId:guid}")]
+    [HttpGet("documents/{documentId:int}")]
     [ProducesResponseType(typeof(RecognizedDataDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<RecognizedDataDto>> GetByDocument(Guid documentId, CancellationToken ct)
+    public async Task<ActionResult<RecognizedDataDto>> GetByDocument(int documentId, CancellationToken ct)
     {
         var userId = User.GetUserId();
         var role = User.GetUserRole();
@@ -152,12 +151,12 @@ public class OcrController : ControllerBase
     /// <summary>
     /// Подтверждение и ручная корректировка распознанных данных с опциональной подстановкой в анкету абитуриента.
     /// </summary>
-    [HttpPost("documents/{documentId:guid}/confirm")]
+    [HttpPost("documents/{documentId:int}/confirm")]
     [Authorize(Roles = "Applicant")]
     [ProducesResponseType(typeof(RecognizedDataDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RecognizedDataDto>> Confirm(
-        Guid documentId,
+        int documentId,
         [FromBody] ConfirmRecognizedDataRequestDto request,
         CancellationToken ct)
     {
@@ -185,7 +184,6 @@ public class OcrController : ControllerBase
         {
             doc.RecognizedData = new RecognizedData
             {
-                Id = Guid.NewGuid(),
                 DocumentId = doc.Id,
                 ExtractedText = string.Empty,
                 RecognizedFields = fieldsJson,

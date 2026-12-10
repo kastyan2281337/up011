@@ -31,7 +31,7 @@ public class MySqlIntegrationTests
     }
 
     [TestMethod]
-    public async Task SeedAndFullEntityGraph_PersistsAndQueriesInMySql()
+    public async Task SeedAndFullEntityGraph_PersistsWithAutoIncrementIntIdsInMySql()
     {
         var csb = new MySqlConnectionStringBuilder(GetConnectionString());
         var dbName = string.IsNullOrWhiteSpace(csb.Database) ? "admissions_db" : csb.Database;
@@ -46,82 +46,91 @@ public class MySqlIntegrationTests
 
         await using var db = CreateDbContext();
         await db.Database.MigrateAsync();
-        await DbSeeder.SeedAsync(db, new BcryptPasswordHasher());
+        await DbSeeder.SeedAsync(db, new PlainTextPasswordHasher());
 
-        var program = await db.Programs.Include(p => p.Organization).FirstAsync();
-        var admin = await db.Users.FirstAsync(u => u.Role == UserRole.Admin);
+        var program = await db.Programs.Include(p => p.Organization).OrderBy(p => p.Id).FirstAsync();
+        var admin = await db.Users.OrderBy(u => u.Id).FirstAsync(u => u.Role == UserRole.Admin);
+        Assert.AreEqual(1, program.Id);
+        Assert.AreEqual(1, admin.Id);
+        Assert.AreEqual("Admin123!", admin.Password);
 
         var testUser = new User
         {
-            Id = Guid.NewGuid(),
             Email = $"itest_{Guid.NewGuid():N}@applicant.local",
-            PasswordHash = new BcryptPasswordHasher().Hash("TestPass123!"),
+            Password = new PlainTextPasswordHasher().Hash("TestPass123!"),
             Role = UserRole.Applicant
         };
-        var testApplicant = new Applicant
-        {
-            Id = Guid.NewGuid(),
-            UserId = testUser.Id,
-            LastName = "Интеграционный",
-            FirstName = "Тест",
-            Snils = "999-888-777 66",
-            EducationBase = EducationBase.Grade9,
-            AverageCertificateScore = 4.90m
-        };
-        var testApp = new Domain.Entities.Application
-        {
-            Id = Guid.NewGuid(),
-            ApplicantId = testApplicant.Id,
-            ProgramId = program.Id,
-            Priority = 1,
-            OriginalSubmitted = true,
-            Status = ApplicationStatus.Submitted,
-            SubmittedAt = DateTime.UtcNow
-        };
-        var testDoc = new Document
-        {
-            Id = Guid.NewGuid(),
-            ApplicantId = testApplicant.Id,
-            ApplicationId = testApp.Id,
-            DocumentType = DocumentType.Certificate,
-            FileName = "attestat.pdf",
-            StoredFileName = "test.pdf",
-            FilePath = "2026/12/test.pdf",
-            ContentType = "application/pdf",
-            FileSizeBytes = 1024
-        };
-        var testOcr = new RecognizedData
-        {
-            Id = Guid.NewGuid(),
-            DocumentId = testDoc.Id,
-            ExtractedText = "АТТЕСТАТ 06600011122233",
-            RecognizedFields = JsonSerializer.Serialize(new RecognizedFieldsDto
-            {
-                DocumentNumber = "06600011122233",
-                CalculatedAverageScore = 4.90m
-            }, DomainMappers.JsonOptions),
-            Confidence = 0.96,
-            EngineUsed = "PdfTextExtractor",
-            IsConfirmed = true,
-            ConfirmedAt = DateTime.UtcNow
-        };
-        var testHistory = new ApplicationHistory
-        {
-            Id = Guid.NewGuid(),
-            ApplicationId = testApp.Id,
-            OldStatus = ApplicationStatus.Submitted,
-            NewStatus = ApplicationStatus.Accepted,
-            ChangedBy = admin.Id,
-            ChangedByName = "Тестовый администратор",
-            Comment = "Интеграционная проверка MySQL"
-        };
+
+        int createdAppId = 0;
 
         try
         {
             db.Users.Add(testUser);
+            await db.SaveChangesAsync();
+            Assert.IsTrue(testUser.Id > 0);
+
+            var testApplicant = new Applicant
+            {
+                UserId = testUser.Id,
+                LastName = "Интеграционный",
+                FirstName = "Тест",
+                Snils = "999-888-777 66",
+                EducationBase = EducationBase.Grade9,
+                AverageCertificateScore = 4.90m
+            };
             db.Applicants.Add(testApplicant);
+            await db.SaveChangesAsync();
+
+            var testApp = new Domain.Entities.Application
+            {
+                ApplicantId = testApplicant.Id,
+                ProgramId = program.Id,
+                Priority = 1,
+                OriginalSubmitted = true,
+                Status = ApplicationStatus.Submitted,
+                SubmittedAt = DateTime.UtcNow
+            };
             db.Applications.Add(testApp);
+            await db.SaveChangesAsync();
+            createdAppId = testApp.Id;
+
+            var testDoc = new Document
+            {
+                ApplicantId = testApplicant.Id,
+                ApplicationId = testApp.Id,
+                DocumentType = DocumentType.Certificate,
+                FileName = "attestat.pdf",
+                StoredFileName = "test.pdf",
+                FilePath = "2026/12/test.pdf",
+                ContentType = "application/pdf",
+                FileSizeBytes = 1024
+            };
             db.Documents.Add(testDoc);
+            await db.SaveChangesAsync();
+
+            var testOcr = new RecognizedData
+            {
+                DocumentId = testDoc.Id,
+                ExtractedText = "АТТЕСТАТ 06600011122233",
+                RecognizedFields = JsonSerializer.Serialize(new RecognizedFieldsDto
+                {
+                    DocumentNumber = "06600011122233",
+                    CalculatedAverageScore = 4.90m
+                }, DomainMappers.JsonOptions),
+                Confidence = 0.96,
+                EngineUsed = "PdfTextExtractor",
+                IsConfirmed = true,
+                ConfirmedAt = DateTime.UtcNow
+            };
+            var testHistory = new ApplicationHistory
+            {
+                ApplicationId = testApp.Id,
+                OldStatus = ApplicationStatus.Submitted,
+                NewStatus = ApplicationStatus.Accepted,
+                ChangedBy = admin.Id,
+                ChangedByName = "Тестовый администратор",
+                Comment = "Интеграционная проверка MySQL"
+            };
             db.RecognizedData.Add(testOcr);
             db.ApplicationHistory.Add(testHistory);
             await db.SaveChangesAsync();
@@ -135,6 +144,7 @@ public class MySqlIntegrationTests
                 .FirstOrDefaultAsync(a => a.Id == testApp.Id);
 
             Assert.IsNotNull(loaded);
+            Assert.IsTrue(loaded.Id > 0);
             Assert.AreEqual("Интеграционный", loaded.Applicant.LastName);
             Assert.AreEqual(4.90m, loaded.Applicant.AverageCertificateScore);
             Assert.AreEqual(1, loaded.Documents.Count);
@@ -144,10 +154,16 @@ public class MySqlIntegrationTests
         }
         finally
         {
-            var hist = await db.ApplicationHistory.Where(h => h.ApplicationId == testApp.Id).ToListAsync();
-            db.ApplicationHistory.RemoveRange(hist);
-            var u = await db.Users.FirstOrDefaultAsync(x => x.Id == testUser.Id);
-            if (u != null) db.Users.Remove(u);
+            if (createdAppId > 0)
+            {
+                var hist = await db.ApplicationHistory.Where(h => h.ApplicationId == createdAppId).ToListAsync();
+                db.ApplicationHistory.RemoveRange(hist);
+            }
+            if (testUser.Id > 0)
+            {
+                var u = await db.Users.FirstOrDefaultAsync(x => x.Id == testUser.Id);
+                if (u != null) db.Users.Remove(u);
+            }
             await db.SaveChangesAsync();
         }
     }
