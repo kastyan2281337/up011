@@ -59,7 +59,7 @@ public class DocumentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<DocumentDto>> Upload(
-        [FromForm] Guid applicationId,
+        [FromForm] int applicationId,
         [FromForm] DocumentType documentType,
         IFormFile file,
         CancellationToken ct)
@@ -84,7 +84,6 @@ public class DocumentsController : ControllerBase
 
         var doc = new Document
         {
-            Id = Guid.NewGuid(),
             ApplicantId = app.ApplicantId,
             ApplicationId = app.Id,
             DocumentType = documentType,
@@ -142,7 +141,6 @@ public class DocumentsController : ControllerBase
 
         var newDoc = new Document
         {
-            Id = Guid.NewGuid(),
             ApplicantId = targetApp.ApplicantId,
             ApplicationId = targetApp.Id,
             DocumentType = sourceDoc.DocumentType,
@@ -159,8 +157,6 @@ public class DocumentsController : ControllerBase
         {
             newDoc.RecognizedData = new RecognizedData
             {
-                Id = Guid.NewGuid(),
-                DocumentId = newDoc.Id,
                 ExtractedText = sourceDoc.RecognizedData.ExtractedText,
                 RecognizedFields = sourceDoc.RecognizedData.RecognizedFields,
                 Confidence = sourceDoc.RecognizedData.Confidence,
@@ -180,12 +176,12 @@ public class DocumentsController : ControllerBase
     /// <summary>
     /// Просмотр или скачивание файла документа с проверкой прав доступа.
     /// </summary>
-    [HttpGet("{id:guid}/file")]
+    [HttpGet("{id:int}/file")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetFile(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetFile(int id, CancellationToken ct)
     {
         var userId = User.GetUserId();
         var role = User.GetUserRole();
@@ -206,11 +202,11 @@ public class DocumentsController : ControllerBase
     /// <summary>
     /// Удаление документа абитуриентом до отправки заявления (или при статусе «Требуются исправления»).
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id:int}")]
     [Authorize(Roles = "Applicant")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var userId = User.GetUserId();
         var doc = await _db.Documents
@@ -236,12 +232,12 @@ public class DocumentsController : ControllerBase
     /// <summary>
     /// Подтверждение или отклонение документа сотрудником приёмной комиссии.
     /// </summary>
-    [HttpPatch("{id:guid}/verify")]
+    [HttpPatch("{id:int}/verify")]
     [Authorize(Roles = "Officer,Admin")]
     [ProducesResponseType(typeof(DocumentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<DocumentDto>> Verify(
-        Guid id,
+        int id,
         [FromBody] VerifyDocumentRequestDto request,
         CancellationToken ct)
     {

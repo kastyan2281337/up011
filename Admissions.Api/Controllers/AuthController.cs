@@ -42,17 +42,18 @@ public class AuthController : ControllerBase
 
         var user = new User
         {
-            Id = Guid.NewGuid(),
             Email = email,
-            PasswordHash = _hasher.Hash(request.Password),
+            Password = _hasher.Hash(request.Password),
             Role = UserRole.Applicant,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
 
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(ct);
+
         var applicant = new Applicant
         {
-            Id = Guid.NewGuid(),
             UserId = user.Id,
             LastName = request.LastName.Trim(),
             FirstName = request.FirstName.Trim(),
@@ -61,7 +62,6 @@ public class AuthController : ControllerBase
             UpdatedAt = DateTime.UtcNow
         };
 
-        _db.Users.Add(user);
         _db.Applicants.Add(applicant);
         await _db.SaveChangesAsync(ct);
 
@@ -102,7 +102,7 @@ public class AuthController : ControllerBase
             .Include(u => u.Employee)
             .FirstOrDefaultAsync(u => u.Email == email, ct);
 
-        if (user == null || !_hasher.Verify(request.Password, user.PasswordHash))
+        if (user == null || !_hasher.Verify(request.Password, user.Password))
             throw new ApiException(401, "Неверный email или пароль.", "invalid_credentials");
 
         if (!user.IsActive)

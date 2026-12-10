@@ -8,15 +8,15 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Admissions.Infrastructure.Security;
 
-public class BcryptPasswordHasher : IPasswordHasher
+public class PlainTextPasswordHasher : IPasswordHasher
 {
-    public string Hash(string password) => BCrypt.Net.BCrypt.HashPassword(password, workFactor: 11);
+    public string Hash(string password) => password;
 
-    public bool Verify(string password, string passwordHash)
+    public bool Verify(string password, string storedPassword)
     {
-        if (string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(passwordHash))
+        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(storedPassword))
             return false;
-        return BCrypt.Net.BCrypt.Verify(password, passwordHash);
+        return string.Equals(password, storedPassword, StringComparison.Ordinal);
     }
 }
 

@@ -13,7 +13,6 @@ public static class DbSeeder
         {
             db.SystemSettings.Add(new SystemSetting
             {
-                Id = Guid.NewGuid(),
                 CampaignName = "Приёмная кампания СПО 2026",
                 IsAdmissionOpen = true,
                 MaxApplicationsPerApplicant = 10,
@@ -27,10 +26,9 @@ public static class DbSeeder
         if (await db.Users.AnyAsync(cancellationToken))
             return;
 
-        // 1. Educational Organizations
+        // 1. Educational Organizations (Id = 1, 2)
         var org1 = new EducationalOrganization
         {
-            Id = Guid.NewGuid(),
             Name = "Уральский политехнический колледж — Межрегиональный центр компетенций",
             ShortName = "УПК-МЦК",
             City = "Екатеринбург",
@@ -40,7 +38,6 @@ public static class DbSeeder
 
         var org2 = new EducationalOrganization
         {
-            Id = Guid.NewGuid(),
             Name = "Колледж информационных технологий, экономики и права",
             ShortName = "КИТЭП",
             City = "Екатеринбург",
@@ -49,11 +46,11 @@ public static class DbSeeder
         };
 
         db.EducationalOrganizations.AddRange(org1, org2);
+        await db.SaveChangesAsync(cancellationToken);
 
-        // 2. SPO Programs
+        // 2. SPO Programs (Id = 1..6)
         var progIsp9 = new StudyProgram
         {
-            Id = Guid.NewGuid(),
             OrganizationId = org1.Id,
             Code = "09.02.07",
             Name = "Информационные системы и программирование",
@@ -72,7 +69,6 @@ public static class DbSeeder
 
         var progIsp11 = new StudyProgram
         {
-            Id = Guid.NewGuid(),
             OrganizationId = org1.Id,
             Code = "09.02.07",
             Name = "Информационные системы и программирование",
@@ -91,7 +87,6 @@ public static class DbSeeder
 
         var progNet = new StudyProgram
         {
-            Id = Guid.NewGuid(),
             OrganizationId = org1.Id,
             Code = "09.02.06",
             Name = "Сетевое и системное администрирование",
@@ -110,7 +105,6 @@ public static class DbSeeder
 
         var progSec = new StudyProgram
         {
-            Id = Guid.NewGuid(),
             OrganizationId = org2.Id,
             Code = "10.02.05",
             Name = "Обеспечение информационной безопасности автоматизированных систем",
@@ -129,7 +123,6 @@ public static class DbSeeder
 
         var progEcon = new StudyProgram
         {
-            Id = Guid.NewGuid(),
             OrganizationId = org2.Id,
             Code = "38.02.01",
             Name = "Экономика и бухгалтерский учёт (по отраслям)",
@@ -148,7 +141,6 @@ public static class DbSeeder
 
         var progAuto = new StudyProgram
         {
-            Id = Guid.NewGuid(),
             OrganizationId = org1.Id,
             Code = "23.02.07",
             Name = "Техническое обслуживание и ремонт двигателей, систем и агрегатов автомобилей",
@@ -166,13 +158,13 @@ public static class DbSeeder
         };
 
         db.Programs.AddRange(progIsp9, progIsp11, progNet, progSec, progEcon, progAuto);
+        await db.SaveChangesAsync(cancellationToken);
 
-        // 3. Admin and Officer Users
+        // 3. Admin, Officer & Applicant Users (Id = 1..5, passwords stored unhashed as requested)
         var adminUser = new User
         {
-            Id = Guid.NewGuid(),
             Email = "admin@admissions.local",
-            PasswordHash = passwordHasher.Hash("Admin123!"),
+            Password = passwordHasher.Hash("Admin123!"),
             Role = UserRole.Admin,
             IsActive = true,
             CreatedAt = DateTime.UtcNow.AddDays(-10)
@@ -180,20 +172,24 @@ public static class DbSeeder
 
         var officerUser = new User
         {
-            Id = Guid.NewGuid(),
             Email = "officer@admissions.local",
-            PasswordHash = passwordHasher.Hash("Officer123!"),
+            Password = passwordHasher.Hash("Officer123!"),
             Role = UserRole.Officer,
             IsActive = true,
             CreatedAt = DateTime.UtcNow.AddDays(-10)
         };
 
-        db.Users.AddRange(adminUser, officerUser);
+        var applicantPass = passwordHasher.Hash("Applicant123!");
+        var user1 = new User { Email = "ivanov@applicant.local", Password = applicantPass, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-5) };
+        var user2 = new User { Email = "smirnova@applicant.local", Password = applicantPass, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-4) };
+        var user3 = new User { Email = "kuznetsov@applicant.local", Password = applicantPass, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-3) };
+
+        db.Users.AddRange(adminUser, officerUser, user1, user2, user3);
+        await db.SaveChangesAsync(cancellationToken);
 
         db.Employees.AddRange(
             new Employee
             {
-                Id = Guid.NewGuid(),
                 UserId = adminUser.Id,
                 FullName = "Сидорова Елена Владимировна",
                 Position = "Администратор ИС приёмной комиссии",
@@ -201,24 +197,14 @@ public static class DbSeeder
             },
             new Employee
             {
-                Id = Guid.NewGuid(),
                 UserId = officerUser.Id,
                 FullName = "Петров Алексей Сергеевич",
                 Position = "Ответственный секретарь приёмной комиссии",
                 Department = "Приёмная комиссия"
             });
 
-        // 4. Demo Applicants
-        var applicantHash = passwordHasher.Hash("Applicant123!");
-
-        var user1 = new User { Id = Guid.NewGuid(), Email = "ivanov@applicant.local", PasswordHash = applicantHash, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-5) };
-        var user2 = new User { Id = Guid.NewGuid(), Email = "smirnova@applicant.local", PasswordHash = applicantHash, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-4) };
-        var user3 = new User { Id = Guid.NewGuid(), Email = "kuznetsov@applicant.local", PasswordHash = applicantHash, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-3) };
-        db.Users.AddRange(user1, user2, user3);
-
         var app1 = new Applicant
         {
-            Id = Guid.NewGuid(),
             UserId = user1.Id,
             LastName = "Иванов",
             FirstName = "Артём",
@@ -240,7 +226,6 @@ public static class DbSeeder
 
         var app2 = new Applicant
         {
-            Id = Guid.NewGuid(),
             UserId = user2.Id,
             LastName = "Смирнова",
             FirstName = "Анна",
@@ -262,7 +247,6 @@ public static class DbSeeder
 
         var app3 = new Applicant
         {
-            Id = Guid.NewGuid(),
             UserId = user3.Id,
             LastName = "Кузнецов",
             FirstName = "Максим",
@@ -281,11 +265,11 @@ public static class DbSeeder
         };
 
         db.Applicants.AddRange(app1, app2, app3);
+        await db.SaveChangesAsync(cancellationToken);
 
-        // 5. Demo Applications & History
+        // 4. Demo Applications (Id = 1..4) & History
         var appl1 = new Domain.Entities.Application
         {
-            Id = Guid.NewGuid(),
             ApplicantId = app1.Id,
             ProgramId = progIsp9.Id,
             Priority = 1,
@@ -299,7 +283,6 @@ public static class DbSeeder
 
         var appl2 = new Domain.Entities.Application
         {
-            Id = Guid.NewGuid(),
             ApplicantId = app1.Id,
             ProgramId = progNet.Id,
             Priority = 2,
@@ -313,7 +296,6 @@ public static class DbSeeder
 
         var appl3 = new Domain.Entities.Application
         {
-            Id = Guid.NewGuid(),
             ApplicantId = app2.Id,
             ProgramId = progIsp9.Id,
             Priority = 1,
@@ -327,7 +309,6 @@ public static class DbSeeder
 
         var appl4 = new Domain.Entities.Application
         {
-            Id = Guid.NewGuid(),
             ApplicantId = app3.Id,
             ProgramId = progEcon.Id,
             Priority = 1,
@@ -340,11 +321,11 @@ public static class DbSeeder
         };
 
         db.Applications.AddRange(appl1, appl2, appl3, appl4);
+        await db.SaveChangesAsync(cancellationToken);
 
         db.ApplicationHistory.AddRange(
             new ApplicationHistory
             {
-                Id = Guid.NewGuid(),
                 ApplicationId = appl1.Id,
                 OldStatus = ApplicationStatus.Draft,
                 NewStatus = ApplicationStatus.Submitted,
@@ -355,7 +336,6 @@ public static class DbSeeder
             },
             new ApplicationHistory
             {
-                Id = Guid.NewGuid(),
                 ApplicationId = appl1.Id,
                 OldStatus = ApplicationStatus.Submitted,
                 NewStatus = ApplicationStatus.Accepted,
@@ -366,7 +346,6 @@ public static class DbSeeder
             },
             new ApplicationHistory
             {
-                Id = Guid.NewGuid(),
                 ApplicationId = appl3.Id,
                 OldStatus = ApplicationStatus.Draft,
                 NewStatus = ApplicationStatus.Submitted,
@@ -377,7 +356,6 @@ public static class DbSeeder
             },
             new ApplicationHistory
             {
-                Id = Guid.NewGuid(),
                 ApplicationId = appl3.Id,
                 OldStatus = ApplicationStatus.Submitted,
                 NewStatus = ApplicationStatus.UnderReview,
@@ -388,7 +366,6 @@ public static class DbSeeder
             },
             new ApplicationHistory
             {
-                Id = Guid.NewGuid(),
                 ApplicationId = appl4.Id,
                 OldStatus = ApplicationStatus.Submitted,
                 NewStatus = ApplicationStatus.NeedsCorrection,

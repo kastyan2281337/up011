@@ -4,7 +4,7 @@ namespace Admissions.Domain.Entities;
 
 public class EducationalOrganization
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string ShortName { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
@@ -16,8 +16,8 @@ public class EducationalOrganization
 
 public class StudyProgram
 {
-    public Guid Id { get; set; }
-    public Guid OrganizationId { get; set; }
+    public int Id { get; set; }
+    public int OrganizationId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string EducationLevel { get; set; } = "СПО";
@@ -38,9 +38,9 @@ public class StudyProgram
 
 public class Application
 {
-    public Guid Id { get; set; }
-    public Guid ApplicantId { get; set; }
-    public Guid ProgramId { get; set; }
+    public int Id { get; set; }
+    public int ApplicantId { get; set; }
+    public int ProgramId { get; set; }
     public int Priority { get; set; } = 1;
     public bool OriginalSubmitted { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -57,9 +57,9 @@ public class Application
 
 public class Document
 {
-    public Guid Id { get; set; }
-    public Guid ApplicantId { get; set; }
-    public Guid ApplicationId { get; set; }
+    public int Id { get; set; }
+    public int ApplicantId { get; set; }
+    public int ApplicationId { get; set; }
     public DocumentType DocumentType { get; set; }
     public string FileName { get; set; } = string.Empty;
     public string StoredFileName { get; set; } = string.Empty;
@@ -77,8 +77,8 @@ public class Document
 
 public class RecognizedData
 {
-    public Guid Id { get; set; }
-    public Guid DocumentId { get; set; }
+    public int Id { get; set; }
+    public int DocumentId { get; set; }
     public string ExtractedText { get; set; } = string.Empty;
     public string RecognizedFields { get; set; } = "{}";
     public double? Confidence { get; set; }
@@ -92,11 +92,11 @@ public class RecognizedData
 
 public class ApplicationHistory
 {
-    public Guid Id { get; set; }
-    public Guid ApplicationId { get; set; }
+    public int Id { get; set; }
+    public int ApplicationId { get; set; }
     public ApplicationStatus OldStatus { get; set; }
     public ApplicationStatus NewStatus { get; set; }
-    public Guid ChangedBy { get; set; }
+    public int ChangedBy { get; set; }
     public string ChangedByName { get; set; } = string.Empty;
     public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
     public string? Comment { get; set; }
@@ -107,7 +107,7 @@ public class ApplicationHistory
 
 public class SystemSetting
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     public string CampaignName { get; set; } = "Приёмная кампания СПО 2026";
     public bool IsAdmissionOpen { get; set; } = true;
     public int MaxApplicationsPerApplicant { get; set; } = 10;
