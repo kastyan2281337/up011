@@ -1,0 +1,272 @@
+using Admissions.Application.Common;
+using Admissions.Application.DTOs.Admin;
+using Admissions.Application.Interfaces;
+using Admissions.Domain.Entities;
+using Admissions.Domain.Enums;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Admissions.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Produces("application/json")]
+public class AdminController : ControllerBase
+{
+    private readonly IAdmissionsDbContext _db;
+    private readonly IPasswordHasher _hasher;
+
+    public AdminController(IAdmissionsDbContext db, IPasswordHasher hasher)
+    {
+        _db = db;
+        _hasher = hasher;
+    }
+
+    /// <summary>
+    /// Получение сводной статистики приёма (для сотрудника приёмной комиссии и администратора).
+    /// </summary>
+    [HttpGet("stats")]
+    [Authorize(Roles = "Officer,Admin")]
+    [ProducesResponseType(typeof(AdminStatsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AdminStatsDto>> GetStats(CancellationToken ct)
+    {
+        var apps = await _db.Applications.ToListAsync(ct);
+        var programs = await _db.Programs.OrderBy(p => p.Code).ToListAsync(ct);
+
+        var stats = new AdminStatsDto
+        {
+            TotalApplicants = await _db.Applicants.CountAsync(ct),
+            TotalApplications = apps.Count,
+            DraftApplications = apps.Count(a => a.Status == ApplicationStatus.Draft),
+            SubmittedApplications = apps.Count(a => a.Status == ApplicationStatus.Submitted),
+            UnderReviewApplications = apps.Count(a => a.Status == ApplicationStatus.UnderReview),
+            NeedsCorrectionApplications = apps.Count(a => a.Status == ApplicationStatus.NeedsCorrection),
+            AcceptedApplications = apps.Count(a => a.Status == ApplicationStatus.Accepted),
+            RejectedApplications = apps.Count(a => a.Status == ApplicationStatus.Rejected),
+            TotalOrganizations = await _db.EducationalOrganizations.CountAsync(ct),
+            TotalPrograms = programs.Count,
+            TotalDocuments = await _db.Documents.CountAsync(ct),
+            ByProgram = programs.Select(p => new ProgramApplicationCountDto
+            {
+                ProgramId = p.Id,
+                Code = p.Code,
+                Name = p.Name,
+                BudgetSeats = p.BudgetSeats,
+                TotalCount = apps.Count(a => a.ProgramId == p.Id && a.Status != ApplicationStatus.Draft),
+                AcceptedCount = apps.Count(a => a.ProgramId == p.Id && a.Status == ApplicationStatus.Accepted)
+            }).ToList()
+        };
+
+        return Ok(stats);
+    }
+
+    /// <summary>
+    /// Список всех пользователей системы (абитуриенты, сотрудники, администраторы).
+    /// </summary>
+    [HttpGet("users")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(IReadOnlyList<UserManagementDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<UserManagementDto>>> GetUsers(CancellationToken ct)
+    {
+        var users = await _db.Users
+            .Include(u => u.Applicant).ThenInclude(a => a!.Applications)
+            .Include(u => u.Employee)
+            .OrderByDescending(u => u.CreatedAt)
+            .ToListAsync(ct);
+
+        var result = users.Select(u => new UserManagementDto
+        {
+            Id = u.Id,
+            Email = u.Email,
+            Role = u.Role,
+            IsActive = u.IsActive,
+            CreatedAt = u.CreatedAt,
+            FullName = u.Employee != null
+                ? u.Employee.FullName
+                : u.Applicant != null
+                    ? DomainMappers.FormatFullName(u.Applicant.LastName, u.Applicant.FirstName, u.Applicant.MiddleName, u.Email)
+                    : u.Email,
+            Position = u.Employee?.Position,
+            Department = u.Employee?.Department,
+            ApplicationsCount = u.Applicant?.Applications.Count ?? 0
+        }).ToList();
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Создание учётной записи сотрудника приёмной комиссии или администратора.
+    /// </summary>
+    [HttpPost("employees")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(UserManagementDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<UserManagementDto>> CreateEmployee(
+        [FromBody] CreateEmployeeRequestDto request,
+        CancellationToken ct)
+    {
+        if (request.Role == UserRole.Applicant)
+            throw new ApiException(400, "Для создания сотрудника выберите роль Officer или Admin.", "invalid_employee_role");
+
+        var email = request.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == email, ct))
+            throw new ApiException(409, "Пользователь с таким email уже существует.", "email_exists");
+
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = email,
+            PasswordHash = _hasher.Hash(request.Password),
+            Role = request.Role,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var emp = new Employee
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            FullName = request.FullName.Trim(),
+            Position = string.IsNullOrWhiteSpace(request.Position) ? null : request.Position.Trim(),
+            Department = string.IsNullOrWhiteSpace(request.Department) ? null : request.Department.Trim()
+        };
+
+        _db.Users.Add(user);
+        _db.Employees.Add(emp);
+        await _db.SaveChangesAsync(ct);
+
+        return StatusCode(StatusCodes.Status201Created, new UserManagementDto
+        {
+            Id = user.Id,
+            Email = user.Email,
+            Role = user.Role,
+            IsActive = user.IsActive,
+            CreatedAt = user.CreatedAt,
+            FullName = emp.FullName,
+            Position = emp.Position,
+            Department = emp.Department,
+            ApplicationsCount = 0
+        });
+    }
+
+    /// <summary>
+    /// Изменение статуса активности, роли или должности пользователя.
+    /// </summary>
+    [HttpPut("users/{id:guid}")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(UserManagementDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserManagementDto>> UpdateUser(
+        Guid id,
+        [FromBody] UpdateUserRoleStatusDto request,
+        CancellationToken ct)
+    {
+        var user = await _db.Users
+            .Include(u => u.Employee)
+            .Include(u => u.Applicant).ThenInclude(a => a!.Applications)
+            .FirstOrDefaultAsync(u => u.Id == id, ct)
+            ?? throw new ApiException(404, "Пользователь не найден.", "user_not_found");
+
+        user.Role = request.Role;
+        user.IsActive = request.IsActive;
+
+        if (user.Employee != null)
+        {
+            if (!string.IsNullOrWhiteSpace(request.FullName)) user.Employee.FullName = request.FullName.Trim();
+            user.Employee.Position = string.IsNullOrWhiteSpace(request.Position) ? null : request.Position.Trim();
+            user.Employee.Department = string.IsNullOrWhiteSpace(request.Department) ? null : request.Department.Trim();
+        }
+        else if (request.Role != UserRole.Applicant && !string.IsNullOrWhiteSpace(request.FullName))
+        {
+            user.Employee = new Employee
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                FullName = request.FullName.Trim(),
+                Position = request.Position?.Trim(),
+                Department = request.Department?.Trim()
+            };
+            _db.Employees.Add(user.Employee);
+        }
+
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(new UserManagementDto
+        {
+            Id = user.Id,
+            Email = user.Email,
+            Role = user.Role,
+            IsActive = user.IsActive,
+            CreatedAt = user.CreatedAt,
+            FullName = user.Employee?.FullName ??
+                       (user.Applicant != null
+                           ? DomainMappers.FormatFullName(user.Applicant.LastName, user.Applicant.FirstName, user.Applicant.MiddleName, user.Email)
+                           : user.Email),
+            Position = user.Employee?.Position,
+            Department = user.Employee?.Department,
+            ApplicationsCount = user.Applicant?.Applications.Count ?? 0
+        });
+    }
+
+    /// <summary>
+    /// Получение текущих параметров приёмной кампании.
+    /// </summary>
+    [HttpGet("settings")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(SystemSettingsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SystemSettingsDto>> GetSettings(CancellationToken ct)
+    {
+        var setting = await _db.SystemSettings.FirstOrDefaultAsync(ct)
+            ?? new SystemSetting { Id = Guid.NewGuid() };
+
+        return Ok(new SystemSettingsDto
+        {
+            Id = setting.Id,
+            CampaignName = setting.CampaignName,
+            IsAdmissionOpen = setting.IsAdmissionOpen,
+            MaxApplicationsPerApplicant = setting.MaxApplicationsPerApplicant,
+            ReceptionDeadline = setting.ReceptionDeadline,
+            RequireOcrConfirmationBeforeSubmit = setting.RequireOcrConfirmationBeforeSubmit,
+            UpdatedAt = setting.UpdatedAt
+        });
+    }
+
+    /// <summary>
+    /// Обновление системных настроек приёмной кампании (только администратор).
+    /// </summary>
+    [HttpPut("settings")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(SystemSettingsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SystemSettingsDto>> UpdateSettings(
+        [FromBody] SystemSettingsDto request,
+        CancellationToken ct)
+    {
+        var setting = await _db.SystemSettings.FirstOrDefaultAsync(ct);
+        if (setting == null)
+        {
+            setting = new SystemSetting { Id = Guid.NewGuid() };
+            _db.SystemSettings.Add(setting);
+        }
+
+        setting.CampaignName = request.CampaignName.Trim();
+        setting.IsAdmissionOpen = request.IsAdmissionOpen;
+        setting.MaxApplicationsPerApplicant = request.MaxApplicationsPerApplicant;
+        setting.ReceptionDeadline = request.ReceptionDeadline;
+        setting.RequireOcrConfirmationBeforeSubmit = request.RequireOcrConfirmationBeforeSubmit;
+        setting.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(new SystemSettingsDto
+        {
+            Id = setting.Id,
+            CampaignName = setting.CampaignName,
+            IsAdmissionOpen = setting.IsAdmissionOpen,
+            MaxApplicationsPerApplicant = setting.MaxApplicationsPerApplicant,
+            ReceptionDeadline = setting.ReceptionDeadline,
+            RequireOcrConfirmationBeforeSubmit = setting.RequireOcrConfirmationBeforeSubmit,
+            UpdatedAt = setting.UpdatedAt
+        });
+    }
+}
