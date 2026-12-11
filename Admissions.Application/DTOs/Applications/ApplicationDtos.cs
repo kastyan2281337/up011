@@ -33,8 +33,38 @@ public class ChangeApplicationStatusRequestDto
     [Required]
     public ApplicationStatus NewStatus { get; set; }
 
+    public int? GroupId { get; set; }
+
     [MaxLength(1000)]
     public string? Comment { get; set; }
+}
+
+public class UpdateEnrollmentRequestDto
+{
+    [Required]
+    public EnrollmentStatus Status { get; set; }
+
+    public int? GroupId { get; set; }
+
+    [MaxLength(1000)]
+    public string? Comment { get; set; }
+}
+
+public class ApplicationEnrollmentDto
+{
+    public int Id { get; set; }
+    public int ApplicationId { get; set; }
+    public int ApplicantId { get; set; }
+    public string ApplicantFullName { get; set; } = string.Empty;
+    public bool IsStudent { get; set; }
+    public int ProgramId { get; set; }
+    public string ProgramCode { get; set; } = string.Empty;
+    public string ProgramName { get; set; } = string.Empty;
+    public int SubjectId { get; set; }
+    public EnrollmentStatus Status { get; set; }
+    public int? GroupId { get; set; }
+    public string? GroupName { get; set; }
+    public DateTime UpdatedAt { get; set; }
 }
 
 public class ApplicationFilterQuery
@@ -58,9 +88,11 @@ public class ApplicationListItemDto
     public int ApplicantId { get; set; }
     public string ApplicantFullName { get; set; } = string.Empty;
     public string ApplicantEmail { get; set; } = string.Empty;
+    public bool IsStudent { get; set; }
     public string? Snils { get; set; }
     public decimal? AverageCertificateScore { get; set; }
     public int ProgramId { get; set; }
+    public int SubjectId { get; set; }
     public string ProgramCode { get; set; } = string.Empty;
     public string ProgramName { get; set; } = string.Empty;
     public string OrganizationShortName { get; set; } = string.Empty;
@@ -71,6 +103,9 @@ public class ApplicationListItemDto
     public int Priority { get; set; }
     public bool OriginalSubmitted { get; set; }
     public ApplicationStatus Status { get; set; }
+    public EnrollmentStatus? EnrollmentStatus { get; set; }
+    public int? GroupId { get; set; }
+    public string? GroupName { get; set; }
     public string? Comment { get; set; }
     public int DocumentsCount { get; set; }
     public DateTime CreatedAt { get; set; }

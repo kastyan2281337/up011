@@ -22,13 +22,14 @@ public class ProgramsController : ControllerBase
     }
 
     /// <summary>
-    /// Получение списка специальностей СПО с фильтрацией по организации, базе, форме и основе обучения.
+    /// Получение списка образовательных программ СПО (в 3НФ: связка со справочниками Subjects, StudyBases, EducationForms, EducationBases).
     /// </summary>
     [HttpGet]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<ProgramDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<ProgramDto>>> GetAll(
         [FromQuery] int? organizationId,
+        [FromQuery] int? subjectId,
         [FromQuery] EducationBase? baseEducation,
         [FromQuery] EducationForm? educationForm,
         [FromQuery] EducationBasis? educationBasis,
@@ -36,7 +37,14 @@ public class ProgramsController : ControllerBase
         [FromQuery] bool includeInactive = false,
         CancellationToken ct = default)
     {
-        var query = _db.Programs.Include(p => p.Organization).AsQueryable();
+        var query = _db.Programs
+            .Include(p => p.Organization)
+            .Include(p => p.Subject)
+            .Include(p => p.EducationLevel)
+            .Include(p => p.StudyBase)
+            .Include(p => p.EducationForm)
+            .Include(p => p.EducationBasis)
+            .AsQueryable();
 
         if (!includeInactive)
             query = query.Where(p => p.IsActive && p.Organization.IsActive);
@@ -44,36 +52,39 @@ public class ProgramsController : ControllerBase
         if (organizationId.HasValue)
             query = query.Where(p => p.OrganizationId == organizationId.Value);
 
+        if (subjectId.HasValue)
+            query = query.Where(p => p.SubjectId == subjectId.Value);
+
         if (baseEducation.HasValue)
-            query = query.Where(p => p.BaseEducation == baseEducation.Value);
+            query = query.Where(p => p.StudyBase.Code == baseEducation.Value);
 
         if (educationForm.HasValue)
-            query = query.Where(p => p.EducationForm == educationForm.Value);
+            query = query.Where(p => p.EducationForm.Code == educationForm.Value);
 
         if (educationBasis.HasValue)
-            query = query.Where(p => p.EducationBasis == educationBasis.Value);
+            query = query.Where(p => p.EducationBasis.Code == educationBasis.Value);
 
         var programs = await query
-            .OrderBy(p => p.Code)
-            .ThenBy(p => p.BaseEducation)
+            .OrderBy(p => p.Subject.Code)
+            .ThenBy(p => p.StudyBase.Code)
             .ToListAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
             programs = programs.Where(p =>
-                p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                p.Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                p.Subject.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                p.Subject.Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                 p.Organization.ShortName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                 p.Organization.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
 
-        return Ok(programs.Select(MapToDto).ToList());
+        return Ok(programs.Select(DomainMappers.ToProgramDto).ToList());
     }
 
     /// <summary>
-    /// Получение детальной информации о специальности по идентификатору.
+    /// Получение детальной информации о программе по идентификатору.
     /// </summary>
     [HttpGet("{id:int}")]
     [AllowAnonymous]
@@ -81,14 +92,21 @@ public class ProgramsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProgramDto>> GetById(int id, CancellationToken ct)
     {
-        var p = await _db.Programs.Include(x => x.Organization).FirstOrDefaultAsync(x => x.Id == id, ct)
-            ?? throw new ApiException(404, "Специальность не найдена.", "program_not_found");
+        var p = await _db.Programs
+            .Include(x => x.Organization)
+            .Include(x => x.Subject)
+            .Include(x => x.EducationLevel)
+            .Include(x => x.StudyBase)
+            .Include(x => x.EducationForm)
+            .Include(x => x.EducationBasis)
+            .FirstOrDefaultAsync(x => x.Id == id, ct)
+            ?? throw new ApiException(404, "Программа обучения не найдена.", "program_not_found");
 
-        return Ok(MapToDto(p));
+        return Ok(DomainMappers.ToProgramDto(p));
     }
 
     /// <summary>
-    /// Создание новой специальности СПО (только администратор).
+    /// Создание новой программы СПО в 3НФ (только администратор).
     /// </summary>
     [HttpPost]
     [Authorize(Roles = "Admin")]
@@ -99,15 +117,20 @@ public class ProgramsController : ControllerBase
         var org = await _db.EducationalOrganizations.FirstOrDefaultAsync(o => o.Id == request.OrganizationId, ct)
             ?? throw new ApiException(404, "Выбранная организация не найдена.", "organization_not_found");
 
+        var subject = await ResolveOrCreateSubjectAsync(request, ct);
+        var level = await ResolveOrCreateLevelAsync(request.EducationLevel, ct);
+        var studyBase = await _db.StudyBases.FirstAsync(b => b.Code == request.BaseEducation, ct);
+        var eduForm = await _db.EducationForms.FirstAsync(f => f.Code == request.EducationForm, ct);
+        var eduBasis = await _db.EducationBases.FirstAsync(b => b.Code == request.EducationBasis, ct);
+
         var entity = new StudyProgram
         {
             OrganizationId = org.Id,
-            Name = request.Name.Trim(),
-            Code = request.Code.Trim(),
-            EducationLevel = string.IsNullOrWhiteSpace(request.EducationLevel) ? "СПО" : request.EducationLevel.Trim(),
-            BaseEducation = request.BaseEducation,
-            EducationForm = request.EducationForm,
-            EducationBasis = request.EducationBasis,
+            SubjectId = subject.Id,
+            EducationLevelId = level.Id,
+            StudyBaseId = studyBase.Id,
+            EducationFormId = eduForm.Id,
+            EducationBasisId = eduBasis.Id,
             DurationMonths = request.DurationMonths,
             BudgetSeats = request.BudgetSeats,
             PaidSeats = request.PaidSeats,
@@ -115,17 +138,22 @@ public class ProgramsController : ControllerBase
             RequiresEntranceTest = request.RequiresEntranceTest,
             Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
             IsActive = request.IsActive,
-            Organization = org
+            Organization = org,
+            Subject = subject,
+            EducationLevel = level,
+            StudyBase = studyBase,
+            EducationForm = eduForm,
+            EducationBasis = eduBasis
         };
 
         _db.Programs.Add(entity);
         await _db.SaveChangesAsync(ct);
 
-        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, MapToDto(entity));
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, DomainMappers.ToProgramDto(entity));
     }
 
     /// <summary>
-    /// Обновление параметров специальности СПО (только администратор).
+    /// Обновление параметров программы СПО (только администратор).
     /// </summary>
     [HttpPut("{id:int}")]
     [Authorize(Roles = "Admin")]
@@ -133,20 +161,37 @@ public class ProgramsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProgramDto>> Update(int id, [FromBody] UpsertProgramRequestDto request, CancellationToken ct)
     {
-        var entity = await _db.Programs.Include(x => x.Organization).FirstOrDefaultAsync(x => x.Id == id, ct)
-            ?? throw new ApiException(404, "Специальность не найдена.", "program_not_found");
+        var entity = await _db.Programs
+            .Include(x => x.Organization)
+            .Include(x => x.Subject)
+            .Include(x => x.EducationLevel)
+            .Include(x => x.StudyBase)
+            .Include(x => x.EducationForm)
+            .Include(x => x.EducationBasis)
+            .FirstOrDefaultAsync(x => x.Id == id, ct)
+            ?? throw new ApiException(404, "Программа обучения не найдена.", "program_not_found");
 
         var org = await _db.EducationalOrganizations.FirstOrDefaultAsync(o => o.Id == request.OrganizationId, ct)
             ?? throw new ApiException(404, "Выбранная организация не найдена.", "organization_not_found");
 
+        var subject = await ResolveOrCreateSubjectAsync(request, ct);
+        var level = await ResolveOrCreateLevelAsync(request.EducationLevel, ct);
+        var studyBase = await _db.StudyBases.FirstAsync(b => b.Code == request.BaseEducation, ct);
+        var eduForm = await _db.EducationForms.FirstAsync(f => f.Code == request.EducationForm, ct);
+        var eduBasis = await _db.EducationBases.FirstAsync(b => b.Code == request.EducationBasis, ct);
+
         entity.OrganizationId = org.Id;
         entity.Organization = org;
-        entity.Name = request.Name.Trim();
-        entity.Code = request.Code.Trim();
-        entity.EducationLevel = string.IsNullOrWhiteSpace(request.EducationLevel) ? "СПО" : request.EducationLevel.Trim();
-        entity.BaseEducation = request.BaseEducation;
-        entity.EducationForm = request.EducationForm;
-        entity.EducationBasis = request.EducationBasis;
+        entity.SubjectId = subject.Id;
+        entity.Subject = subject;
+        entity.EducationLevelId = level.Id;
+        entity.EducationLevel = level;
+        entity.StudyBaseId = studyBase.Id;
+        entity.StudyBase = studyBase;
+        entity.EducationFormId = eduForm.Id;
+        entity.EducationForm = eduForm;
+        entity.EducationBasisId = eduBasis.Id;
+        entity.EducationBasis = eduBasis;
         entity.DurationMonths = request.DurationMonths;
         entity.BudgetSeats = request.BudgetSeats;
         entity.PaidSeats = request.PaidSeats;
@@ -156,11 +201,11 @@ public class ProgramsController : ControllerBase
         entity.IsActive = request.IsActive;
 
         await _db.SaveChangesAsync(ct);
-        return Ok(MapToDto(entity));
+        return Ok(DomainMappers.ToProgramDto(entity));
     }
 
     /// <summary>
-    /// Удаление специальности СПО (только администратор, если по ней нет заявлений).
+    /// Удаление программы СПО (только администратор, если по ней нет заявлений).
     /// </summary>
     [HttpDelete("{id:int}")]
     [Authorize(Roles = "Admin")]
@@ -169,34 +214,52 @@ public class ProgramsController : ControllerBase
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var entity = await _db.Programs.Include(p => p.Applications).FirstOrDefaultAsync(x => x.Id == id, ct)
-            ?? throw new ApiException(404, "Специальность не найдена.", "program_not_found");
+            ?? throw new ApiException(404, "Программа обучения не найдена.", "program_not_found");
 
         if (entity.Applications.Count > 0)
-            throw new ApiException(409, "Невозможно удалить специальность, по которой уже поданы заявления.", "program_in_use");
+            throw new ApiException(409, "Невозможно удалить программу, по которой уже поданы заявления.", "program_in_use");
 
         _db.Programs.Remove(entity);
         await _db.SaveChangesAsync(ct);
         return NoContent();
     }
 
-    private static ProgramDto MapToDto(StudyProgram p) => new()
+    private async Task<Subject> ResolveOrCreateSubjectAsync(UpsertProgramRequestDto request, CancellationToken ct)
     {
-        Id = p.Id,
-        OrganizationId = p.OrganizationId,
-        OrganizationName = p.Organization.Name,
-        OrganizationShortName = p.Organization.ShortName,
-        Name = p.Name,
-        Code = p.Code,
-        EducationLevel = p.EducationLevel,
-        BaseEducation = p.BaseEducation,
-        EducationForm = p.EducationForm,
-        EducationBasis = p.EducationBasis,
-        DurationMonths = p.DurationMonths,
-        BudgetSeats = p.BudgetSeats,
-        PaidSeats = p.PaidSeats,
-        RequiresMedicalCertificate = p.RequiresMedicalCertificate,
-        RequiresEntranceTest = p.RequiresEntranceTest,
-        Description = p.Description,
-        IsActive = p.IsActive
-    };
+        if (request.SubjectId.HasValue && request.SubjectId.Value > 0)
+        {
+            return await _db.Subjects.FirstOrDefaultAsync(s => s.Id == request.SubjectId.Value, ct)
+                ?? throw new ApiException(404, "Выбранная специальность (Subject) не найдена.", "subject_not_found");
+        }
+
+        var code = request.Code.Trim();
+        var name = request.Name.Trim();
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(name))
+            throw new ApiException(400, "Укажите SubjectId либо код и наименование специальности.", "subject_required");
+
+        var existing = await _db.Subjects.FirstOrDefaultAsync(s => s.Code == code, ct);
+        if (existing != null)
+        {
+            if (!string.Equals(existing.Name, name, StringComparison.Ordinal))
+                existing.Name = name;
+            return existing;
+        }
+
+        var created = new Subject { Code = code, Name = name };
+        _db.Subjects.Add(created);
+        await _db.SaveChangesAsync(ct);
+        return created;
+    }
+
+    private async Task<EducationLevelLookup> ResolveOrCreateLevelAsync(string? rawLevel, CancellationToken ct)
+    {
+        var levelName = string.IsNullOrWhiteSpace(rawLevel) ? "СПО" : rawLevel.Trim();
+        var existing = await _db.EducationLevels.FirstOrDefaultAsync(l => l.Name == levelName, ct);
+        if (existing != null) return existing;
+
+        var created = new EducationLevelLookup { Name = levelName };
+        _db.EducationLevels.Add(created);
+        await _db.SaveChangesAsync(ct);
+        return created;
+    }
 }

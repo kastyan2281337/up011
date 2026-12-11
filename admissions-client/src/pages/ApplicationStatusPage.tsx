@@ -194,7 +194,14 @@ export function ApplicationStatusPage() {
                           {EDU_BASIS_LABELS[app.educationBasis]}
                         </p>
                       </div>
-                      <StatusBadge status={app.status} />
+                      <div className="flex flex-col items-end gap-1">
+                        <StatusBadge status={app.status} />
+                        {app.groupName && (
+                          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                            Группа: {app.groupName}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {app.comment && (

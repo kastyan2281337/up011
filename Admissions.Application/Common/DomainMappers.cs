@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Admissions.Application.DTOs.Applicants;
 using Admissions.Application.DTOs.Applications;
+using Admissions.Application.DTOs.Catalog;
 using Admissions.Application.DTOs.Documents;
 using Admissions.Application.DTOs.Ocr;
 using Admissions.Domain.Entities;
@@ -18,6 +19,7 @@ public static class DomainMappers
 
     public static int CalculateProfileCompleteness(Applicant a)
     {
+        var d = a.DocumentsData;
         var checks = new bool[]
         {
             !string.IsNullOrWhiteSpace(a.LastName),
@@ -26,40 +28,79 @@ public static class DomainMappers
             a.Gender.HasValue,
             !string.IsNullOrWhiteSpace(a.Phone),
             !string.IsNullOrWhiteSpace(a.Address),
-            !string.IsNullOrWhiteSpace(a.Snils),
-            !string.IsNullOrWhiteSpace(a.PassportSeriesNumber),
-            a.EducationBase.HasValue,
-            !string.IsNullOrWhiteSpace(a.CertificateNumber) && a.AverageCertificateScore.HasValue
+            !string.IsNullOrWhiteSpace(d?.Snils),
+            !string.IsNullOrWhiteSpace(d?.PassportSeriesNumber),
+            d?.StudyBaseId.HasValue == true || d?.StudyBase != null,
+            !string.IsNullOrWhiteSpace(d?.CertificateNumber) && d?.AverageCertificateScore.HasValue == true
         };
 
         var filled = checks.Count(c => c);
         return (int)Math.Round(filled * 100.0 / checks.Length);
     }
 
-    public static ApplicantProfileDto ToProfileDto(Applicant a, string email, bool isEditable) => new()
+    public static EducationBase? ResolveEducationBase(ApplicantDocumentsData? docsData)
     {
-        Id = a.Id,
-        UserId = a.UserId,
-        Email = email,
-        LastName = a.LastName,
-        FirstName = a.FirstName,
-        MiddleName = a.MiddleName,
-        BirthDate = a.BirthDate,
-        Gender = a.Gender,
-        Phone = a.Phone,
-        Address = a.Address,
-        Snils = a.Snils,
-        PassportSeriesNumber = a.PassportSeriesNumber,
-        PassportIssuedBy = a.PassportIssuedBy,
-        PassportIssueDate = a.PassportIssueDate,
-        EducationBase = a.EducationBase,
-        PreviousSchoolName = a.PreviousSchoolName,
-        CertificateNumber = a.CertificateNumber,
-        CertificateIssueDate = a.CertificateIssueDate,
-        AverageCertificateScore = a.AverageCertificateScore,
-        CompletenessPercent = CalculateProfileCompleteness(a),
-        IsEditable = isEditable,
-        UpdatedAt = a.UpdatedAt
+        if (docsData == null) return null;
+        if (docsData.StudyBase != null) return docsData.StudyBase.Code;
+        return docsData.StudyBaseId switch
+        {
+            1 => EducationBase.Grade9,
+            2 => EducationBase.Grade11,
+            _ => null
+        };
+    }
+
+    public static ApplicantProfileDto ToProfileDto(Applicant a, string email, bool isEditable)
+    {
+        var d = a.DocumentsData;
+        return new ApplicantProfileDto
+        {
+            Id = a.Id,
+            UserId = a.UserId,
+            Email = email,
+            LastName = a.LastName,
+            FirstName = a.FirstName,
+            MiddleName = a.MiddleName,
+            BirthDate = a.BirthDate,
+            Gender = a.Gender,
+            Phone = a.Phone,
+            Address = a.Address,
+            IsStudent = a.IsStudent,
+            Snils = d?.Snils,
+            PassportSeriesNumber = d?.PassportSeriesNumber,
+            PassportIssuedBy = d?.PassportIssuedBy,
+            PassportIssueDate = d?.PassportIssueDate,
+            EducationBase = ResolveEducationBase(d),
+            PreviousSchoolName = d?.PreviousSchoolName,
+            CertificateNumber = d?.CertificateNumber,
+            CertificateIssueDate = d?.CertificateIssueDate,
+            AverageCertificateScore = d?.AverageCertificateScore,
+            CompletenessPercent = CalculateProfileCompleteness(a),
+            IsEditable = isEditable,
+            UpdatedAt = a.UpdatedAt
+        };
+    }
+
+    public static ProgramDto ToProgramDto(StudyProgram p) => new()
+    {
+        Id = p.Id,
+        OrganizationId = p.OrganizationId,
+        OrganizationName = p.Organization.Name,
+        OrganizationShortName = p.Organization.ShortName,
+        SubjectId = p.SubjectId,
+        Name = p.Subject.Name,
+        Code = p.Subject.Code,
+        EducationLevel = p.EducationLevel.Name,
+        BaseEducation = p.StudyBase.Code,
+        EducationForm = p.EducationForm.Code,
+        EducationBasis = p.EducationBasis.Code,
+        DurationMonths = p.DurationMonths,
+        BudgetSeats = p.BudgetSeats,
+        PaidSeats = p.PaidSeats,
+        RequiresMedicalCertificate = p.RequiresMedicalCertificate,
+        RequiresEntranceTest = p.RequiresEntranceTest,
+        Description = p.Description,
+        IsActive = p.IsActive
     };
 
     public static ApplicationListItemDto ToListItemDto(Domain.Entities.Application app) => new()
@@ -68,23 +109,45 @@ public static class DomainMappers
         ApplicantId = app.ApplicantId,
         ApplicantFullName = FormatFullName(app.Applicant.LastName, app.Applicant.FirstName, app.Applicant.MiddleName, app.Applicant.User.Email),
         ApplicantEmail = app.Applicant.User.Email,
-        Snils = app.Applicant.Snils,
-        AverageCertificateScore = app.Applicant.AverageCertificateScore,
+        IsStudent = app.Applicant.IsStudent,
+        Snils = app.Applicant.DocumentsData?.Snils,
+        AverageCertificateScore = app.Applicant.DocumentsData?.AverageCertificateScore,
         ProgramId = app.ProgramId,
-        ProgramCode = app.Program.Code,
-        ProgramName = app.Program.Name,
+        SubjectId = app.Program.SubjectId,
+        ProgramCode = app.Program.Subject.Code,
+        ProgramName = app.Program.Subject.Name,
         OrganizationShortName = app.Program.Organization.ShortName,
-        BaseEducation = app.Program.BaseEducation,
-        EducationForm = app.Program.EducationForm,
-        EducationBasis = app.Program.EducationBasis,
+        BaseEducation = app.Program.StudyBase.Code,
+        EducationForm = app.Program.EducationForm.Code,
+        EducationBasis = app.Program.EducationBasis.Code,
         RequiresMedicalCertificate = app.Program.RequiresMedicalCertificate,
         Priority = app.Priority,
         OriginalSubmitted = app.OriginalSubmitted,
         Status = app.Status,
+        EnrollmentStatus = app.Enrollment?.Status,
+        GroupId = app.Enrollment?.GroupId,
+        GroupName = app.Enrollment?.Group?.Name,
         Comment = app.Comment,
         DocumentsCount = app.Documents.Count,
         CreatedAt = app.CreatedAt,
         SubmittedAt = app.SubmittedAt
+    };
+
+    public static ApplicationEnrollmentDto ToEnrollmentDto(ApplicationEnrollment e) => new()
+    {
+        Id = e.Id,
+        ApplicationId = e.ApplicationId,
+        ApplicantId = e.ApplicantId,
+        ApplicantFullName = FormatFullName(e.Applicant.LastName, e.Applicant.FirstName, e.Applicant.MiddleName, e.Applicant.User.Email),
+        IsStudent = e.Applicant.IsStudent,
+        ProgramId = e.ProgramId,
+        ProgramCode = e.Program.Subject.Code,
+        ProgramName = e.Program.Subject.Name,
+        SubjectId = e.Program.SubjectId,
+        Status = e.Status,
+        GroupId = e.GroupId,
+        GroupName = e.Group?.Name,
+        UpdatedAt = e.UpdatedAt
     };
 
     public static DocumentDto ToDocumentDto(Document doc) => new()
@@ -144,4 +207,12 @@ public static class DomainMappers
 
     public static bool CanApplicantEditApplication(ApplicationStatus status) =>
         status is ApplicationStatus.Draft or ApplicationStatus.NeedsCorrection;
+
+    public static EnrollmentStatus MapToEnrollmentStatus(ApplicationStatus status) => status switch
+    {
+        ApplicationStatus.Accepted => EnrollmentStatus.Accepted,
+        ApplicationStatus.Rejected => EnrollmentStatus.Rejected,
+        ApplicationStatus.Enrolled => EnrollmentStatus.Enrolled,
+        _ => EnrollmentStatus.Submitted
+    };
 }

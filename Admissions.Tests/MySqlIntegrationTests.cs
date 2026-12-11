@@ -31,7 +31,7 @@ public class MySqlIntegrationTests
     }
 
     [TestMethod]
-    public async Task SeedAndFullEntityGraph_PersistsWithAutoIncrementIntIdsInMySql()
+    public async Task SeedAndNormalized3NFGraph_PersistsWithHashedPasswordsAndEnrollmentsInMySql()
     {
         var csb = new MySqlConnectionStringBuilder(GetConnectionString());
         var dbName = string.IsNullOrWhiteSpace(csb.Database) ? "admissions_db" : csb.Database;
@@ -45,19 +45,28 @@ public class MySqlIntegrationTests
         }
 
         await using var db = CreateDbContext();
+        var hasher = new Pbkdf2PasswordHasher();
         await db.Database.MigrateAsync();
-        await DbSeeder.SeedAsync(db, new PlainTextPasswordHasher());
+        await DbSeeder.SeedAsync(db, hasher);
 
-        var program = await db.Programs.Include(p => p.Organization).OrderBy(p => p.Id).FirstAsync();
+        var program = await db.Programs
+            .Include(p => p.Organization)
+            .Include(p => p.Subject)
+            .Include(p => p.StudyBase)
+            .OrderBy(p => p.Id)
+            .FirstAsync();
+        var group = await db.Groups.FirstAsync(g => g.SubjectId == program.SubjectId);
         var admin = await db.Users.OrderBy(u => u.Id).FirstAsync(u => u.Role == UserRole.Admin);
+
         Assert.AreEqual(1, program.Id);
         Assert.AreEqual(1, admin.Id);
-        Assert.AreEqual("Admin123!", admin.Password);
+        Assert.IsTrue(hasher.IsHashed(admin.PasswordHash));
+        Assert.IsTrue(hasher.Verify("Admin123!", admin.PasswordHash));
 
         var testUser = new User
         {
             Email = $"itest_{Guid.NewGuid():N}@applicant.local",
-            Password = new PlainTextPasswordHasher().Hash("TestPass123!"),
+            PasswordHash = hasher.Hash("TestPass123!"),
             Role = UserRole.Applicant
         };
 
@@ -74,11 +83,19 @@ public class MySqlIntegrationTests
                 UserId = testUser.Id,
                 LastName = "Интеграционный",
                 FirstName = "Тест",
-                Snils = "999-888-777 66",
-                EducationBase = EducationBase.Grade9,
-                AverageCertificateScore = 4.90m
+                IsStudent = true
             };
             db.Applicants.Add(testApplicant);
+            await db.SaveChangesAsync();
+
+            var testDocsData = new ApplicantDocumentsData
+            {
+                ApplicantId = testApplicant.Id,
+                Snils = "999-888-777 66",
+                StudyBaseId = 1,
+                AverageCertificateScore = 4.90m
+            };
+            db.ApplicantDocumentsData.Add(testDocsData);
             await db.SaveChangesAsync();
 
             var testApp = new Domain.Entities.Application
@@ -87,12 +104,22 @@ public class MySqlIntegrationTests
                 ProgramId = program.Id,
                 Priority = 1,
                 OriginalSubmitted = true,
-                Status = ApplicationStatus.Submitted,
+                Status = ApplicationStatus.Enrolled,
                 SubmittedAt = DateTime.UtcNow
             };
             db.Applications.Add(testApp);
             await db.SaveChangesAsync();
             createdAppId = testApp.Id;
+
+            var testEnrollment = new ApplicationEnrollment
+            {
+                ApplicationId = testApp.Id,
+                ApplicantId = testApplicant.Id,
+                ProgramId = program.Id,
+                Status = EnrollmentStatus.Enrolled,
+                GroupId = group.Id
+            };
+            db.ApplicationEnrollments.Add(testEnrollment);
 
             var testDoc = new Document
             {
@@ -126,10 +153,10 @@ public class MySqlIntegrationTests
             {
                 ApplicationId = testApp.Id,
                 OldStatus = ApplicationStatus.Submitted,
-                NewStatus = ApplicationStatus.Accepted,
+                NewStatus = ApplicationStatus.Enrolled,
                 ChangedBy = admin.Id,
                 ChangedByName = "Тестовый администратор",
-                Comment = "Интеграционная проверка MySQL"
+                Comment = "Интеграционная проверка 3НФ и зачисления в группу"
             };
             db.RecognizedData.Add(testOcr);
             db.ApplicationHistory.Add(testHistory);
@@ -137,16 +164,24 @@ public class MySqlIntegrationTests
 
             var loaded = await db.Applications
                 .AsNoTracking()
-                .Include(a => a.Applicant)
+                .Include(a => a.Applicant).ThenInclude(ap => ap.DocumentsData).ThenInclude(d => d!.StudyBase)
                 .Include(a => a.Program).ThenInclude(p => p.Organization)
+                .Include(a => a.Program).ThenInclude(p => p.Subject)
+                .Include(a => a.Enrollment).ThenInclude(e => e!.Group)
                 .Include(a => a.Documents).ThenInclude(d => d.RecognizedData)
                 .Include(a => a.History)
                 .FirstOrDefaultAsync(a => a.Id == testApp.Id);
 
             Assert.IsNotNull(loaded);
             Assert.IsTrue(loaded.Id > 0);
+            Assert.IsTrue(loaded.Applicant.IsStudent);
             Assert.AreEqual("Интеграционный", loaded.Applicant.LastName);
-            Assert.AreEqual(4.90m, loaded.Applicant.AverageCertificateScore);
+            Assert.IsNotNull(loaded.Applicant.DocumentsData);
+            Assert.AreEqual(4.90m, loaded.Applicant.DocumentsData.AverageCertificateScore);
+            Assert.AreEqual(EducationBase.Grade9, loaded.Applicant.DocumentsData.StudyBase!.Code);
+            Assert.IsNotNull(loaded.Enrollment);
+            Assert.AreEqual(EnrollmentStatus.Enrolled, loaded.Enrollment.Status);
+            Assert.AreEqual(group.Name, loaded.Enrollment.Group!.Name);
             Assert.AreEqual(1, loaded.Documents.Count);
             Assert.IsNotNull(loaded.Documents.First().RecognizedData);
             Assert.IsTrue(loaded.Documents.First().RecognizedData!.IsConfirmed);

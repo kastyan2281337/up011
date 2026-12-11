@@ -11,14 +11,18 @@ namespace Admissions.Tests;
 public class PasswordAndJwtTests
 {
     [TestMethod]
-    public void PlainTextPasswordService_ShouldStoreAndVerifyExactly()
+    public void Pbkdf2PasswordHasher_ShouldHashSaltAndVerify()
     {
-        var hasher = new PlainTextPasswordHasher();
-        var stored = hasher.Hash("StrongPass123!");
+        var hasher = new Pbkdf2PasswordHasher();
+        var hash1 = hasher.Hash("StrongPass123!");
+        var hash2 = hasher.Hash("StrongPass123!");
 
-        Assert.AreEqual("StrongPass123!", stored);
-        Assert.IsTrue(hasher.Verify("StrongPass123!", stored));
-        Assert.IsFalse(hasher.Verify("WrongPass!", stored));
+        Assert.AreNotEqual("StrongPass123!", hash1);
+        Assert.AreNotEqual(hash1, hash2);
+        Assert.IsTrue(hasher.IsHashed(hash1));
+        Assert.IsTrue(hasher.Verify("StrongPass123!", hash1));
+        Assert.IsFalse(hasher.Verify("WrongPass!", hash1));
+        Assert.IsFalse(hasher.Verify("StrongPass123!", "StrongPass123!"));
     }
 
     [TestMethod]

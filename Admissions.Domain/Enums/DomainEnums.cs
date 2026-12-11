@@ -39,7 +39,16 @@ public enum ApplicationStatus
     UnderReview = 2,
     NeedsCorrection = 3,
     Accepted = 4,
-    Rejected = 5
+    Rejected = 5,
+    Enrolled = 6
+}
+
+public enum EnrollmentStatus
+{
+    Submitted = 0, // Подано
+    Accepted = 1,  // Принято
+    Rejected = 2,  // Отказ
+    Enrolled = 3   // Поступил
 }
 
 public enum DocumentType
