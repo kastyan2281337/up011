@@ -24,7 +24,7 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
-    /// Получение сводной статистики приёма (для сотрудника приёмной комиссии и администратора).
+    /// Получение сводной статистики приёма (включая зачисленных студентов, специальности и группы).
     /// </summary>
     [HttpGet("stats")]
     [Authorize(Roles = "Officer,Admin")]
@@ -32,11 +32,15 @@ public class AdminController : ControllerBase
     public async Task<ActionResult<AdminStatsDto>> GetStats(CancellationToken ct)
     {
         var apps = await _db.Applications.ToListAsync(ct);
-        var programs = await _db.Programs.OrderBy(p => p.Code).ToListAsync(ct);
+        var programs = await _db.Programs
+            .Include(p => p.Subject)
+            .OrderBy(p => p.Subject.Code)
+            .ToListAsync(ct);
 
         var stats = new AdminStatsDto
         {
             TotalApplicants = await _db.Applicants.CountAsync(ct),
+            TotalStudents = await _db.Applicants.CountAsync(a => a.IsStudent, ct),
             TotalApplications = apps.Count,
             DraftApplications = apps.Count(a => a.Status == ApplicationStatus.Draft),
             SubmittedApplications = apps.Count(a => a.Status == ApplicationStatus.Submitted),
@@ -44,17 +48,21 @@ public class AdminController : ControllerBase
             NeedsCorrectionApplications = apps.Count(a => a.Status == ApplicationStatus.NeedsCorrection),
             AcceptedApplications = apps.Count(a => a.Status == ApplicationStatus.Accepted),
             RejectedApplications = apps.Count(a => a.Status == ApplicationStatus.Rejected),
+            EnrolledApplications = apps.Count(a => a.Status == ApplicationStatus.Enrolled),
             TotalOrganizations = await _db.EducationalOrganizations.CountAsync(ct),
             TotalPrograms = programs.Count,
+            TotalSubjects = await _db.Subjects.CountAsync(ct),
+            TotalGroups = await _db.Groups.CountAsync(ct),
             TotalDocuments = await _db.Documents.CountAsync(ct),
             ByProgram = programs.Select(p => new ProgramApplicationCountDto
             {
                 ProgramId = p.Id,
-                Code = p.Code,
-                Name = p.Name,
+                Code = p.Subject.Code,
+                Name = p.Subject.Name,
                 BudgetSeats = p.BudgetSeats,
                 TotalCount = apps.Count(a => a.ProgramId == p.Id && a.Status != ApplicationStatus.Draft),
-                AcceptedCount = apps.Count(a => a.ProgramId == p.Id && a.Status == ApplicationStatus.Accepted)
+                AcceptedCount = apps.Count(a => a.ProgramId == p.Id && a.Status == ApplicationStatus.Accepted),
+                EnrolledCount = apps.Count(a => a.ProgramId == p.Id && a.Status == ApplicationStatus.Enrolled)
             }).ToList()
         };
 
@@ -62,7 +70,7 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
-    /// Список всех пользователей системы (абитуриенты, сотрудники, администраторы).
+    /// Список всех пользователей системы (абитуриенты, студенты, сотрудники, администраторы).
     /// </summary>
     [HttpGet("users")]
     [Authorize(Roles = "Admin")]
@@ -89,6 +97,7 @@ public class AdminController : ControllerBase
                     : u.Email,
             Position = u.Employee?.Position,
             Department = u.Employee?.Department,
+            IsStudent = u.Applicant?.IsStudent,
             ApplicationsCount = u.Applicant?.Applications.Count ?? 0
         }).ToList();
 
@@ -96,7 +105,7 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
-    /// Создание учётной записи сотрудника приёмной комиссии или администратора.
+    /// Создание учётной записи сотрудника приёмной комиссии или администратора (пароль хэшируется через PBKDF2).
     /// </summary>
     [HttpPost("employees")]
     [Authorize(Roles = "Admin")]
@@ -116,7 +125,7 @@ public class AdminController : ControllerBase
         var user = new User
         {
             Email = email,
-            Password = _hasher.Hash(request.Password),
+            PasswordHash = _hasher.Hash(request.Password),
             Role = request.Role,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
@@ -204,6 +213,7 @@ public class AdminController : ControllerBase
                            : user.Email),
             Position = user.Employee?.Position,
             Department = user.Employee?.Department,
+            IsStudent = user.Applicant?.IsStudent,
             ApplicationsCount = user.Applicant?.Applications.Count ?? 0
         });
     }

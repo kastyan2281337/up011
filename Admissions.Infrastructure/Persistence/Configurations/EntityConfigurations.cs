@@ -1,4 +1,5 @@
 using Admissions.Domain.Entities;
+using Admissions.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -12,9 +13,29 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.Email).IsRequired().HasMaxLength(200);
-        builder.Property(x => x.Password).IsRequired().HasMaxLength(255);
+        builder.Property(x => x.PasswordHash).IsRequired().HasMaxLength(500);
         builder.Property(x => x.Role).HasConversion<string>().HasMaxLength(30);
         builder.HasIndex(x => x.Email).IsUnique();
+    }
+}
+
+public class TwoFactorCodeConfiguration : IEntityTypeConfiguration<TwoFactorCode>
+{
+    public void Configure(EntityTypeBuilder<TwoFactorCode> builder)
+    {
+        builder.ToTable("TwoFactorCodes");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.ChallengeToken).IsRequired().HasMaxLength(64);
+        builder.Property(x => x.Code).IsRequired().HasMaxLength(16);
+
+        builder.HasIndex(x => x.ChallengeToken).IsUnique();
+        builder.HasIndex(x => new { x.UserId, x.CreatedAt });
+
+        builder.HasOne(x => x.User)
+            .WithMany(u => u.TwoFactorCodes)
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -31,22 +52,45 @@ public class ApplicantConfiguration : IEntityTypeConfiguration<Applicant>
         builder.Property(x => x.Gender).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.Phone).HasMaxLength(30);
         builder.Property(x => x.Address).HasMaxLength(500);
-        builder.Property(x => x.Snils).HasMaxLength(20);
-        builder.Property(x => x.PassportSeriesNumber).HasMaxLength(30);
-        builder.Property(x => x.PassportIssuedBy).HasMaxLength(300);
-        builder.Property(x => x.EducationBase).HasConversion<string>().HasMaxLength(20);
-        builder.Property(x => x.PreviousSchoolName).HasMaxLength(300);
-        builder.Property(x => x.CertificateNumber).HasMaxLength(60);
-        builder.Property(x => x.AverageCertificateScore).HasPrecision(4, 2);
+        builder.Property(x => x.IsStudent).HasDefaultValue(false);
 
         builder.HasIndex(x => x.UserId).IsUnique();
-        builder.HasIndex(x => x.Snils);
         builder.HasIndex(x => new { x.LastName, x.FirstName });
+        builder.HasIndex(x => x.IsStudent);
 
         builder.HasOne(x => x.User)
             .WithOne(u => u.Applicant)
             .HasForeignKey<Applicant>(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class ApplicantDocumentsDataConfiguration : IEntityTypeConfiguration<ApplicantDocumentsData>
+{
+    public void Configure(EntityTypeBuilder<ApplicantDocumentsData> builder)
+    {
+        builder.ToTable("ApplicantDocumentsData");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Snils).HasMaxLength(20);
+        builder.Property(x => x.PassportSeriesNumber).HasMaxLength(30);
+        builder.Property(x => x.PassportIssuedBy).HasMaxLength(300);
+        builder.Property(x => x.PreviousSchoolName).HasMaxLength(300);
+        builder.Property(x => x.CertificateNumber).HasMaxLength(60);
+        builder.Property(x => x.AverageCertificateScore).HasPrecision(4, 2);
+
+        builder.HasIndex(x => x.ApplicantId).IsUnique();
+        builder.HasIndex(x => x.Snils);
+
+        builder.HasOne(x => x.Applicant)
+            .WithOne(a => a.DocumentsData)
+            .HasForeignKey<ApplicantDocumentsData>(x => x.ApplicantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.StudyBase)
+            .WithMany(s => s.ApplicantDocuments)
+            .HasForeignKey(x => x.StudyBaseId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -83,6 +127,106 @@ public class EducationalOrganizationConfiguration : IEntityTypeConfiguration<Edu
     }
 }
 
+public class SubjectConfiguration : IEntityTypeConfiguration<Subject>
+{
+    public void Configure(EntityTypeBuilder<Subject> builder)
+    {
+        builder.ToTable("Subjects");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(250);
+        builder.Property(x => x.Code).IsRequired().HasMaxLength(30);
+        builder.HasIndex(x => x.Code).IsUnique();
+    }
+}
+
+public class StudentGroupConfiguration : IEntityTypeConfiguration<StudentGroup>
+{
+    public void Configure(EntityTypeBuilder<StudentGroup> builder)
+    {
+        builder.ToTable("Groups");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(50);
+        builder.Property(x => x.AdmissionYear).IsRequired();
+        builder.Property(x => x.Course).IsRequired();
+
+        builder.HasIndex(x => x.Name).IsUnique();
+        builder.HasIndex(x => x.SubjectId);
+
+        builder.HasOne(x => x.Subject)
+            .WithMany(s => s.Groups)
+            .HasForeignKey(x => x.SubjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class EducationLevelLookupConfiguration : IEntityTypeConfiguration<EducationLevelLookup>
+{
+    public void Configure(EntityTypeBuilder<EducationLevelLookup> builder)
+    {
+        builder.ToTable("EducationLevels");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(50);
+        builder.HasIndex(x => x.Name).IsUnique();
+
+        builder.HasData(new EducationLevelLookup { Id = 1, Name = "СПО" });
+    }
+}
+
+public class StudyBaseConfiguration : IEntityTypeConfiguration<StudyBase>
+{
+    public void Configure(EntityTypeBuilder<StudyBase> builder)
+    {
+        builder.ToTable("StudyBases");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Code).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(100);
+        builder.HasIndex(x => x.Code).IsUnique();
+
+        builder.HasData(
+            new StudyBase { Id = 1, Code = EducationBase.Grade9, Name = "На базе 9 классов" },
+            new StudyBase { Id = 2, Code = EducationBase.Grade11, Name = "На базе 11 классов" });
+    }
+}
+
+public class EducationFormLookupConfiguration : IEntityTypeConfiguration<EducationFormLookup>
+{
+    public void Configure(EntityTypeBuilder<EducationFormLookup> builder)
+    {
+        builder.ToTable("EducationForms");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Code).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(100);
+        builder.HasIndex(x => x.Code).IsUnique();
+
+        builder.HasData(
+            new EducationFormLookup { Id = 1, Code = EducationForm.FullTime, Name = "Очная" },
+            new EducationFormLookup { Id = 2, Code = EducationForm.PartTime, Name = "Очно-заочная" },
+            new EducationFormLookup { Id = 3, Code = EducationForm.Extramural, Name = "Заочная" });
+    }
+}
+
+public class EducationBasisLookupConfiguration : IEntityTypeConfiguration<EducationBasisLookup>
+{
+    public void Configure(EntityTypeBuilder<EducationBasisLookup> builder)
+    {
+        builder.ToTable("EducationBases");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Code).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(100);
+        builder.HasIndex(x => x.Code).IsUnique();
+
+        builder.HasData(
+            new EducationBasisLookup { Id = 1, Code = EducationBasis.Budget, Name = "Бюджет" },
+            new EducationBasisLookup { Id = 2, Code = EducationBasis.Paid, Name = "Платное" });
+    }
+}
+
 public class StudyProgramConfiguration : IEntityTypeConfiguration<StudyProgram>
 {
     public void Configure(EntityTypeBuilder<StudyProgram> builder)
@@ -90,20 +234,40 @@ public class StudyProgramConfiguration : IEntityTypeConfiguration<StudyProgram>
         builder.ToTable("Programs");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
-        builder.Property(x => x.Name).IsRequired().HasMaxLength(250);
-        builder.Property(x => x.Code).IsRequired().HasMaxLength(30);
-        builder.Property(x => x.EducationLevel).IsRequired().HasMaxLength(50);
-        builder.Property(x => x.BaseEducation).HasConversion<string>().HasMaxLength(20);
-        builder.Property(x => x.EducationForm).HasConversion<string>().HasMaxLength(30);
-        builder.Property(x => x.EducationBasis).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.Description).HasMaxLength(1000);
 
-        builder.HasIndex(x => new { x.OrganizationId, x.Code, x.BaseEducation, x.EducationForm, x.EducationBasis });
+        builder.HasIndex(x => new { x.OrganizationId, x.SubjectId, x.StudyBaseId, x.EducationFormId, x.EducationBasisId })
+            .HasDatabaseName("IX_Programs_Composite");
         builder.HasIndex(x => x.IsActive);
 
         builder.HasOne(x => x.Organization)
             .WithMany(o => o.Programs)
             .HasForeignKey(x => x.OrganizationId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.Subject)
+            .WithMany(s => s.Programs)
+            .HasForeignKey(x => x.SubjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.EducationLevel)
+            .WithMany(l => l.Programs)
+            .HasForeignKey(x => x.EducationLevelId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.StudyBase)
+            .WithMany(b => b.Programs)
+            .HasForeignKey(x => x.StudyBaseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.EducationForm)
+            .WithMany(f => f.Programs)
+            .HasForeignKey(x => x.EducationFormId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.EducationBasis)
+            .WithMany(b => b.Programs)
+            .HasForeignKey(x => x.EducationBasisId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -134,6 +298,41 @@ public class ApplicationConfiguration : IEntityTypeConfiguration<Domain.Entities
             .WithMany(p => p.Applications)
             .HasForeignKey(x => x.ProgramId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class ApplicationEnrollmentConfiguration : IEntityTypeConfiguration<ApplicationEnrollment>
+{
+    public void Configure(EntityTypeBuilder<ApplicationEnrollment> builder)
+    {
+        builder.ToTable("ApplicationEnrollments");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+
+        builder.HasIndex(x => x.ApplicationId).IsUnique();
+        builder.HasIndex(x => new { x.ApplicantId, x.ProgramId }).IsUnique();
+        builder.HasIndex(x => x.Status);
+
+        builder.HasOne(x => x.Application)
+            .WithOne(a => a.Enrollment)
+            .HasForeignKey<ApplicationEnrollment>(x => x.ApplicationId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.Applicant)
+            .WithMany(a => a.Enrollments)
+            .HasForeignKey(x => x.ApplicantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.Program)
+            .WithMany(p => p.Enrollments)
+            .HasForeignKey(x => x.ProgramId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.Group)
+            .WithMany(g => g.Enrollments)
+            .HasForeignKey(x => x.GroupId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

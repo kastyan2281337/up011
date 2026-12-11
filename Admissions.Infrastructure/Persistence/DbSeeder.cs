@@ -9,6 +9,20 @@ public static class DbSeeder
 {
     public static async Task SeedAsync(AdmissionsDbContext db, IPasswordHasher passwordHasher, CancellationToken cancellationToken = default)
     {
+        // Re-hash any legacy plain-text passwords migrated from earlier builds
+        var usersToRehash = await db.Users
+            .Where(u => !u.PasswordHash.StartsWith("PBKDF2$"))
+            .ToListAsync(cancellationToken);
+
+        if (usersToRehash.Count > 0)
+        {
+            foreach (var u in usersToRehash)
+            {
+                u.PasswordHash = passwordHasher.Hash(u.PasswordHash);
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         if (!await db.SystemSettings.AnyAsync(cancellationToken))
         {
             db.SystemSettings.Add(new SystemSetting
@@ -21,6 +35,74 @@ public static class DbSeeder
                 UpdatedAt = DateTime.UtcNow
             });
             await db.SaveChangesAsync(cancellationToken);
+        }
+
+        // Ensure lookup tables exist if empty (normally seeded via EF HasData)
+        if (!await db.EducationLevels.AnyAsync(cancellationToken))
+        {
+            db.EducationLevels.Add(new EducationLevelLookup { Id = 1, Name = "СПО" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!await db.StudyBases.AnyAsync(cancellationToken))
+        {
+            db.StudyBases.AddRange(
+                new StudyBase { Id = 1, Code = EducationBase.Grade9, Name = "На базе 9 классов" },
+                new StudyBase { Id = 2, Code = EducationBase.Grade11, Name = "На базе 11 классов" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!await db.EducationForms.AnyAsync(cancellationToken))
+        {
+            db.EducationForms.AddRange(
+                new EducationFormLookup { Id = 1, Code = EducationForm.FullTime, Name = "Очная" },
+                new EducationFormLookup { Id = 2, Code = EducationForm.PartTime, Name = "Очно-заочная" },
+                new EducationFormLookup { Id = 3, Code = EducationForm.Extramural, Name = "Заочная" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!await db.EducationBases.AnyAsync(cancellationToken))
+        {
+            db.EducationBases.AddRange(
+                new EducationBasisLookup { Id = 1, Code = EducationBasis.Budget, Name = "Бюджет" },
+                new EducationBasisLookup { Id = 2, Code = EducationBasis.Paid, Name = "Платное" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        // Seed Subjects & Groups if missing (also supports migrated DB)
+        if (!await db.Subjects.AnyAsync(cancellationToken))
+        {
+            db.Subjects.AddRange(
+                new Subject { Code = "09.02.07", Name = "Информационные системы и программирование" },
+                new Subject { Code = "09.02.06", Name = "Сетевое и системное администрирование" },
+                new Subject { Code = "10.02.05", Name = "Обеспечение информационной безопасности автоматизированных систем" },
+                new Subject { Code = "38.02.01", Name = "Экономика и бухгалтерский учёт (по отраслям)" },
+                new Subject { Code = "23.02.07", Name = "Техническое обслуживание и ремонт двигателей, систем и агрегатов автомобилей" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!await db.Groups.AnyAsync(cancellationToken))
+        {
+            var subjects = await db.Subjects.ToListAsync(cancellationToken);
+            int? FindSubject(string code) => subjects.FirstOrDefault(s => s.Code == code)?.Id;
+
+            var gList = new List<StudentGroup>();
+            if (FindSubject("09.02.07") is int sIsp)
+                gList.Add(new StudentGroup { Name = "ИСП-11", SubjectId = sIsp, AdmissionYear = 2026, Course = 1 });
+            if (FindSubject("09.02.06") is int sNet)
+                gList.Add(new StudentGroup { Name = "СА-11", SubjectId = sNet, AdmissionYear = 2026, Course = 1 });
+            if (FindSubject("10.02.05") is int sSec)
+                gList.Add(new StudentGroup { Name = "ИБ-11", SubjectId = sSec, AdmissionYear = 2026, Course = 1 });
+            if (FindSubject("38.02.01") is int sEc)
+                gList.Add(new StudentGroup { Name = "ЭК-11", SubjectId = sEc, AdmissionYear = 2026, Course = 1 });
+            if (FindSubject("23.02.07") is int sAu)
+                gList.Add(new StudentGroup { Name = "ТОА-11", SubjectId = sAu, AdmissionYear = 2026, Course = 1 });
+
+            if (gList.Count > 0)
+            {
+                db.Groups.AddRange(gList);
+                await db.SaveChangesAsync(cancellationToken);
+            }
         }
 
         if (await db.Users.AnyAsync(cancellationToken))
@@ -48,16 +130,18 @@ public static class DbSeeder
         db.EducationalOrganizations.AddRange(org1, org2);
         await db.SaveChangesAsync(cancellationToken);
 
-        // 2. SPO Programs (Id = 1..6)
+        var allSubjects = await db.Subjects.ToDictionaryAsync(s => s.Code, s => s.Id, cancellationToken);
+        var allGroups = await db.Groups.ToListAsync(cancellationToken);
+
+        // 2. SPO Programs (3NF referencing Subjects and lookup tables)
         var progIsp9 = new StudyProgram
         {
             OrganizationId = org1.Id,
-            Code = "09.02.07",
-            Name = "Информационные системы и программирование",
-            EducationLevel = "СПО",
-            BaseEducation = EducationBase.Grade9,
-            EducationForm = EducationForm.FullTime,
-            EducationBasis = EducationBasis.Budget,
+            SubjectId = allSubjects["09.02.07"],
+            EducationLevelId = 1,
+            StudyBaseId = 1,      // Grade9
+            EducationFormId = 1,  // FullTime
+            EducationBasisId = 1, // Budget
             DurationMonths = 46,
             BudgetSeats = 25,
             PaidSeats = 15,
@@ -70,12 +154,11 @@ public static class DbSeeder
         var progIsp11 = new StudyProgram
         {
             OrganizationId = org1.Id,
-            Code = "09.02.07",
-            Name = "Информационные системы и программирование",
-            EducationLevel = "СПО",
-            BaseEducation = EducationBase.Grade11,
-            EducationForm = EducationForm.FullTime,
-            EducationBasis = EducationBasis.Paid,
+            SubjectId = allSubjects["09.02.07"],
+            EducationLevelId = 1,
+            StudyBaseId = 2,      // Grade11
+            EducationFormId = 1,  // FullTime
+            EducationBasisId = 2, // Paid
             DurationMonths = 34,
             BudgetSeats = 0,
             PaidSeats = 25,
@@ -88,12 +171,11 @@ public static class DbSeeder
         var progNet = new StudyProgram
         {
             OrganizationId = org1.Id,
-            Code = "09.02.06",
-            Name = "Сетевое и системное администрирование",
-            EducationLevel = "СПО",
-            BaseEducation = EducationBase.Grade9,
-            EducationForm = EducationForm.FullTime,
-            EducationBasis = EducationBasis.Budget,
+            SubjectId = allSubjects["09.02.06"],
+            EducationLevelId = 1,
+            StudyBaseId = 1,
+            EducationFormId = 1,
+            EducationBasisId = 1,
             DurationMonths = 46,
             BudgetSeats = 25,
             PaidSeats = 10,
@@ -106,12 +188,11 @@ public static class DbSeeder
         var progSec = new StudyProgram
         {
             OrganizationId = org2.Id,
-            Code = "10.02.05",
-            Name = "Обеспечение информационной безопасности автоматизированных систем",
-            EducationLevel = "СПО",
-            BaseEducation = EducationBase.Grade9,
-            EducationForm = EducationForm.FullTime,
-            EducationBasis = EducationBasis.Budget,
+            SubjectId = allSubjects["10.02.05"],
+            EducationLevelId = 1,
+            StudyBaseId = 1,
+            EducationFormId = 1,
+            EducationBasisId = 1,
             DurationMonths = 46,
             BudgetSeats = 20,
             PaidSeats = 10,
@@ -124,12 +205,11 @@ public static class DbSeeder
         var progEcon = new StudyProgram
         {
             OrganizationId = org2.Id,
-            Code = "38.02.01",
-            Name = "Экономика и бухгалтерский учёт (по отраслям)",
-            EducationLevel = "СПО",
-            BaseEducation = EducationBase.Grade11,
-            EducationForm = EducationForm.Extramural,
-            EducationBasis = EducationBasis.Paid,
+            SubjectId = allSubjects["38.02.01"],
+            EducationLevelId = 1,
+            StudyBaseId = 2,
+            EducationFormId = 3,  // Extramural
+            EducationBasisId = 2, // Paid
             DurationMonths = 22,
             BudgetSeats = 0,
             PaidSeats = 30,
@@ -142,12 +222,11 @@ public static class DbSeeder
         var progAuto = new StudyProgram
         {
             OrganizationId = org1.Id,
-            Code = "23.02.07",
-            Name = "Техническое обслуживание и ремонт двигателей, систем и агрегатов автомобилей",
-            EducationLevel = "СПО",
-            BaseEducation = EducationBase.Grade9,
-            EducationForm = EducationForm.FullTime,
-            EducationBasis = EducationBasis.Budget,
+            SubjectId = allSubjects["23.02.07"],
+            EducationLevelId = 1,
+            StudyBaseId = 1,
+            EducationFormId = 1,
+            EducationBasisId = 1,
             DurationMonths = 46,
             BudgetSeats = 25,
             PaidSeats = 10,
@@ -160,11 +239,11 @@ public static class DbSeeder
         db.Programs.AddRange(progIsp9, progIsp11, progNet, progSec, progEcon, progAuto);
         await db.SaveChangesAsync(cancellationToken);
 
-        // 3. Admin, Officer & Applicant Users (Id = 1..5, passwords stored unhashed as requested)
+        // 3. Admin, Officer & Applicant Users (PBKDF2 hashed passwords)
         var adminUser = new User
         {
             Email = "admin@admissions.local",
-            Password = passwordHasher.Hash("Admin123!"),
+            PasswordHash = passwordHasher.Hash("Admin123!"),
             Role = UserRole.Admin,
             IsActive = true,
             CreatedAt = DateTime.UtcNow.AddDays(-10)
@@ -173,16 +252,15 @@ public static class DbSeeder
         var officerUser = new User
         {
             Email = "officer@admissions.local",
-            Password = passwordHasher.Hash("Officer123!"),
+            PasswordHash = passwordHasher.Hash("Officer123!"),
             Role = UserRole.Officer,
             IsActive = true,
             CreatedAt = DateTime.UtcNow.AddDays(-10)
         };
 
-        var applicantPass = passwordHasher.Hash("Applicant123!");
-        var user1 = new User { Email = "ivanov@applicant.local", Password = applicantPass, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-5) };
-        var user2 = new User { Email = "smirnova@applicant.local", Password = applicantPass, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-4) };
-        var user3 = new User { Email = "kuznetsov@applicant.local", Password = applicantPass, Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-3) };
+        var user1 = new User { Email = "ivanov@applicant.local", PasswordHash = passwordHasher.Hash("Applicant123!"), Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-5) };
+        var user2 = new User { Email = "smirnova@applicant.local", PasswordHash = passwordHasher.Hash("Applicant123!"), Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-4) };
+        var user3 = new User { Email = "kuznetsov@applicant.local", PasswordHash = passwordHasher.Hash("Applicant123!"), Role = UserRole.Applicant, CreatedAt = DateTime.UtcNow.AddDays(-3) };
 
         db.Users.AddRange(adminUser, officerUser, user1, user2, user3);
         await db.SaveChangesAsync(cancellationToken);
@@ -213,15 +291,7 @@ public static class DbSeeder
             Gender = Gender.Male,
             Phone = "+7 (912) 345-67-89",
             Address = "г. Екатеринбург, ул. Малышева, д. 15, кв. 44",
-            Snils = "142-839-201 44",
-            PassportSeriesNumber = "6524 481920",
-            PassportIssuedBy = "ГУ МВД России по Свердловской области",
-            PassportIssueDate = new DateOnly(2024, 5, 20),
-            EducationBase = EducationBase.Grade9,
-            PreviousSchoolName = "МАОУ СОШ № 18 г. Екатеринбурга",
-            CertificateNumber = "06600012345678",
-            CertificateIssueDate = new DateOnly(2026, 6, 25),
-            AverageCertificateScore = 4.82m
+            IsStudent = true // Зачислен в группу ИСП-11
         };
 
         var app2 = new Applicant
@@ -234,15 +304,7 @@ public static class DbSeeder
             Gender = Gender.Female,
             Phone = "+7 (922) 111-22-33",
             Address = "г. Верхняя Пышма, пр. Успенский, д. 40, кв. 12",
-            Snils = "165-412-890 12",
-            PassportSeriesNumber = "6524 774105",
-            PassportIssuedBy = "ОУФМС России по Свердловской области",
-            PassportIssueDate = new DateOnly(2024, 9, 10),
-            EducationBase = EducationBase.Grade9,
-            PreviousSchoolName = "МБОУ Лицей № 3",
-            CertificateNumber = "06600098765432",
-            CertificateIssueDate = new DateOnly(2026, 6, 24),
-            AverageCertificateScore = 4.55m
+            IsStudent = false
         };
 
         var app3 = new Applicant
@@ -255,27 +317,63 @@ public static class DbSeeder
             Gender = Gender.Male,
             Phone = "+7 (904) 555-77-99",
             Address = "г. Нижний Тагил, ул. Строителей, д. 7, кв. 9",
-            Snils = "198-304-551 07",
-            PassportSeriesNumber = "6522 330912",
-            EducationBase = EducationBase.Grade11,
-            PreviousSchoolName = "МАОУ Гимназия № 18",
-            CertificateNumber = "06611122334455",
-            CertificateIssueDate = new DateOnly(2026, 6, 26),
-            AverageCertificateScore = 4.20m
+            IsStudent = false
         };
 
         db.Applicants.AddRange(app1, app2, app3);
         await db.SaveChangesAsync(cancellationToken);
 
-        // 4. Demo Applications (Id = 1..4) & History
+        db.ApplicantDocumentsData.AddRange(
+            new ApplicantDocumentsData
+            {
+                ApplicantId = app1.Id,
+                Snils = "142-839-201 44",
+                PassportSeriesNumber = "6524 481920",
+                PassportIssuedBy = "ГУ МВД России по Свердловской области",
+                PassportIssueDate = new DateOnly(2024, 5, 20),
+                StudyBaseId = 1,
+                PreviousSchoolName = "МАОУ СОШ № 18 г. Екатеринбурга",
+                CertificateNumber = "06600012345678",
+                CertificateIssueDate = new DateOnly(2026, 6, 25),
+                AverageCertificateScore = 4.82m
+            },
+            new ApplicantDocumentsData
+            {
+                ApplicantId = app2.Id,
+                Snils = "165-412-890 12",
+                PassportSeriesNumber = "6524 774105",
+                PassportIssuedBy = "ОУФМС России по Свердловской области",
+                PassportIssueDate = new DateOnly(2024, 9, 10),
+                StudyBaseId = 1,
+                PreviousSchoolName = "МБОУ Лицей № 3",
+                CertificateNumber = "06600098765432",
+                CertificateIssueDate = new DateOnly(2026, 6, 24),
+                AverageCertificateScore = 4.55m
+            },
+            new ApplicantDocumentsData
+            {
+                ApplicantId = app3.Id,
+                Snils = "198-304-551 07",
+                PassportSeriesNumber = "6522 330912",
+                StudyBaseId = 2,
+                PreviousSchoolName = "МАОУ Гимназия № 18",
+                CertificateNumber = "06611122334455",
+                CertificateIssueDate = new DateOnly(2026, 6, 26),
+                AverageCertificateScore = 4.20m
+            });
+        await db.SaveChangesAsync(cancellationToken);
+
+        // 4. Demo Applications, Enrollment table & History
+        var ispGroupId = allGroups.FirstOrDefault(g => g.SubjectId == allSubjects["09.02.07"])?.Id;
+
         var appl1 = new Domain.Entities.Application
         {
             ApplicantId = app1.Id,
             ProgramId = progIsp9.Id,
             Priority = 1,
             OriginalSubmitted = true,
-            Status = ApplicationStatus.Accepted,
-            Comment = "Документы проверены. Оригинал аттестата принят.",
+            Status = ApplicationStatus.Enrolled,
+            Comment = "Зачислен в группу ИСП-11 по конкурсу аттестатов.",
             CreatedAt = DateTime.UtcNow.AddDays(-4),
             SubmittedAt = DateTime.UtcNow.AddDays(-4),
             UpdatedAt = DateTime.UtcNow.AddDays(-1)
@@ -300,8 +398,8 @@ public static class DbSeeder
             ProgramId = progIsp9.Id,
             Priority = 1,
             OriginalSubmitted = false,
-            Status = ApplicationStatus.UnderReview,
-            Comment = "Участвует в конкурсе по среднему баллу аттестата.",
+            Status = ApplicationStatus.Accepted,
+            Comment = "Документы проверены и приняты к конкурсу.",
             CreatedAt = DateTime.UtcNow.AddDays(-3),
             SubmittedAt = DateTime.UtcNow.AddDays(-3),
             UpdatedAt = DateTime.UtcNow.AddDays(-2)
@@ -313,8 +411,8 @@ public static class DbSeeder
             ProgramId = progEcon.Id,
             Priority = 1,
             OriginalSubmitted = false,
-            Status = ApplicationStatus.NeedsCorrection,
-            Comment = "Загрузите читаемый скан аттестата и уточните кем выдан паспорт.",
+            Status = ApplicationStatus.Rejected,
+            Comment = "Не предоставлен читаемый скан аттестата в установленный срок.",
             CreatedAt = DateTime.UtcNow.AddDays(-2),
             SubmittedAt = DateTime.UtcNow.AddDays(-2),
             UpdatedAt = DateTime.UtcNow.AddHours(-12)
@@ -322,6 +420,44 @@ public static class DbSeeder
 
         db.Applications.AddRange(appl1, appl2, appl3, appl4);
         await db.SaveChangesAsync(cancellationToken);
+
+        db.ApplicationEnrollments.AddRange(
+            new ApplicationEnrollment
+            {
+                ApplicationId = appl1.Id,
+                ApplicantId = app1.Id,
+                ProgramId = progIsp9.Id,
+                Status = EnrollmentStatus.Enrolled,
+                GroupId = ispGroupId,
+                UpdatedAt = DateTime.UtcNow.AddDays(-1)
+            },
+            new ApplicationEnrollment
+            {
+                ApplicationId = appl2.Id,
+                ApplicantId = app1.Id,
+                ProgramId = progNet.Id,
+                Status = EnrollmentStatus.Submitted,
+                GroupId = null,
+                UpdatedAt = DateTime.UtcNow.AddDays(-4)
+            },
+            new ApplicationEnrollment
+            {
+                ApplicationId = appl3.Id,
+                ApplicantId = app2.Id,
+                ProgramId = progIsp9.Id,
+                Status = EnrollmentStatus.Accepted,
+                GroupId = null,
+                UpdatedAt = DateTime.UtcNow.AddDays(-2)
+            },
+            new ApplicationEnrollment
+            {
+                ApplicationId = appl4.Id,
+                ApplicantId = app3.Id,
+                ProgramId = progEcon.Id,
+                Status = EnrollmentStatus.Rejected,
+                GroupId = null,
+                UpdatedAt = DateTime.UtcNow.AddHours(-12)
+            });
 
         db.ApplicationHistory.AddRange(
             new ApplicationHistory
@@ -338,11 +474,11 @@ public static class DbSeeder
             {
                 ApplicationId = appl1.Id,
                 OldStatus = ApplicationStatus.Submitted,
-                NewStatus = ApplicationStatus.Accepted,
+                NewStatus = ApplicationStatus.Enrolled,
                 ChangedBy = officerUser.Id,
                 ChangedByName = "Петров Алексей Сергеевич",
                 ChangedAt = DateTime.UtcNow.AddDays(-1),
-                Comment = "Документы проверены. Оригинал аттестата принят."
+                Comment = "Зачислен в группу ИСП-11."
             },
             new ApplicationHistory
             {
@@ -358,21 +494,21 @@ public static class DbSeeder
             {
                 ApplicationId = appl3.Id,
                 OldStatus = ApplicationStatus.Submitted,
-                NewStatus = ApplicationStatus.UnderReview,
+                NewStatus = ApplicationStatus.Accepted,
                 ChangedBy = officerUser.Id,
                 ChangedByName = "Петров Алексей Сергеевич",
                 ChangedAt = DateTime.UtcNow.AddDays(-2),
-                Comment = "Взято в работу сотрудником приёмной комиссии."
+                Comment = "Документы проверены и приняты к конкурсу."
             },
             new ApplicationHistory
             {
                 ApplicationId = appl4.Id,
                 OldStatus = ApplicationStatus.Submitted,
-                NewStatus = ApplicationStatus.NeedsCorrection,
+                NewStatus = ApplicationStatus.Rejected,
                 ChangedBy = officerUser.Id,
                 ChangedByName = "Петров Алексей Сергеевич",
                 ChangedAt = DateTime.UtcNow.AddHours(-12),
-                Comment = "Загрузите читаемый скан аттестата и уточните кем выдан паспорт."
+                Comment = "Не предоставлен читаемый скан аттестата в установленный срок."
             });
 
         await db.SaveChangesAsync(cancellationToken);

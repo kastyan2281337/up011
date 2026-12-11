@@ -15,6 +15,7 @@ public class ApplicantProfileDto
     public Gender? Gender { get; set; }
     public string? Phone { get; set; }
     public string? Address { get; set; }
+    public bool IsStudent { get; set; }
     public string? Snils { get; set; }
     public string? PassportSeriesNumber { get; set; }
     public string? PassportIssuedBy { get; set; }
@@ -78,6 +79,8 @@ public class UpdateApplicantProfileRequestDto
 public class ApplicantDashboardDto
 {
     public string GreetingName { get; set; } = string.Empty;
+    public bool IsStudent { get; set; }
+    public string? EnrolledGroupName { get; set; }
     public int ProfileCompletenessPercent { get; set; }
     public bool HasSnils { get; set; }
     public decimal? AverageCertificateScore { get; set; }

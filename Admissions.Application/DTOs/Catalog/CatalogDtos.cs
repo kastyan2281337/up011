@@ -34,12 +34,61 @@ public class UpsertOrganizationRequestDto
     public bool IsActive { get; set; } = true;
 }
 
+public class SubjectDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public int ProgramsCount { get; set; }
+    public int GroupsCount { get; set; }
+}
+
+public class UpsertSubjectRequestDto
+{
+    [Required]
+    [MaxLength(250)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(30)]
+    public string Code { get; set; } = string.Empty;
+}
+
+public class GroupDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int SubjectId { get; set; }
+    public string SubjectName { get; set; } = string.Empty;
+    public string SubjectCode { get; set; } = string.Empty;
+    public int AdmissionYear { get; set; }
+    public int Course { get; set; }
+    public int StudentsCount { get; set; }
+}
+
+public class UpsertGroupRequestDto
+{
+    [Required]
+    [MaxLength(50)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required]
+    public int SubjectId { get; set; }
+
+    [Range(2000, 2100)]
+    public int AdmissionYear { get; set; } = 2026;
+
+    [Range(1, 6)]
+    public int Course { get; set; } = 1;
+}
+
 public class ProgramDto
 {
     public int Id { get; set; }
     public int OrganizationId { get; set; }
     public string OrganizationName { get; set; } = string.Empty;
     public string OrganizationShortName { get; set; } = string.Empty;
+    public int SubjectId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string EducationLevel { get; set; } = "СПО";
@@ -60,11 +109,14 @@ public class UpsertProgramRequestDto
     [Required]
     public int OrganizationId { get; set; }
 
-    [Required]
+    /// <summary>
+    /// Необязательный ID существующей специальности из справочника Subjects (если не указан — ищется/создаётся по Code и Name).
+    /// </summary>
+    public int? SubjectId { get; set; }
+
     [MaxLength(250)]
     public string Name { get; set; } = string.Empty;
 
-    [Required]
     [MaxLength(30)]
     public string Code { get; set; } = string.Empty;
 

@@ -75,7 +75,6 @@ public class OcrController : ControllerBase
         var fields = _extractor.ExtractFields(rawResult.ExtractedText, doc.DocumentType);
         var engineUsed = rawResult.EngineUsed;
 
-        // External AI is strictly opt-in: requires server config AND explicit user consent
         if (request?.AllowExternalAiConsent == true &&
             _externalAi.IsConfigured &&
             !string.IsNullOrWhiteSpace(rawResult.ExtractedText))
@@ -149,7 +148,7 @@ public class OcrController : ControllerBase
     }
 
     /// <summary>
-    /// Подтверждение и ручная корректировка распознанных данных с опциональной подстановкой в анкету абитуриента.
+    /// Подтверждение и ручная корректировка распознанных данных с подстановкой в анкету и ApplicantDocumentsData.
     /// </summary>
     [HttpPost("documents/{documentId:int}/confirm")]
     [Authorize(Roles = "Applicant")]
@@ -162,7 +161,7 @@ public class OcrController : ControllerBase
     {
         var userId = User.GetUserId();
         var doc = await _db.Documents
-            .Include(d => d.Applicant)
+            .Include(d => d.Applicant).ThenInclude(a => a.DocumentsData)
             .Include(d => d.Application)
             .Include(d => d.RecognizedData)
             .FirstOrDefaultAsync(d => d.Id == documentId, ct)
@@ -202,13 +201,13 @@ public class OcrController : ControllerBase
         }
 
         if (request.ApplyToProfile)
-            ApplyFieldsToApplicant(doc.Applicant, request.Fields);
+            await ApplyFieldsToApplicantAsync(doc.Applicant, request.Fields, ct);
 
         await _db.SaveChangesAsync(ct);
         return Ok(DomainMappers.ToRecognizedDataDto(doc.RecognizedData));
     }
 
-    private static void ApplyFieldsToApplicant(Applicant a, RecognizedFieldsDto f)
+    private async Task ApplyFieldsToApplicantAsync(Applicant a, RecognizedFieldsDto f, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(f.LastName)) a.LastName = f.LastName.Trim();
         if (!string.IsNullOrWhiteSpace(f.FirstName)) a.FirstName = f.FirstName.Trim();
@@ -229,27 +228,39 @@ public class OcrController : ControllerBase
         if (Enum.TryParse<Gender>(f.Gender, true, out var gender))
             a.Gender = gender;
 
-        if (!string.IsNullOrWhiteSpace(f.Snils)) a.Snils = f.Snils.Trim();
-        if (!string.IsNullOrWhiteSpace(f.PassportSeriesNumber)) a.PassportSeriesNumber = f.PassportSeriesNumber.Trim();
-        if (!string.IsNullOrWhiteSpace(f.PassportIssuedBy)) a.PassportIssuedBy = f.PassportIssuedBy.Trim();
+        if (a.DocumentsData == null)
+        {
+            a.DocumentsData = new ApplicantDocumentsData { ApplicantId = a.Id };
+            _db.ApplicantDocumentsData.Add(a.DocumentsData);
+        }
+
+        var d = a.DocumentsData;
+        if (!string.IsNullOrWhiteSpace(f.Snils)) d.Snils = f.Snils.Trim();
+        if (!string.IsNullOrWhiteSpace(f.PassportSeriesNumber)) d.PassportSeriesNumber = f.PassportSeriesNumber.Trim();
+        if (!string.IsNullOrWhiteSpace(f.PassportIssuedBy)) d.PassportIssuedBy = f.PassportIssuedBy.Trim();
 
         if (DateOnly.TryParse(f.PassportIssueDate, CultureInfo.InvariantCulture, out var pDate) ||
             DateOnly.TryParseExact(f.PassportIssueDate, "dd.MM.yyyy", out pDate))
-            a.PassportIssueDate = pDate;
+            d.PassportIssueDate = pDate;
 
         if (Enum.TryParse<EducationBase>(f.EducationBase, true, out var eduBase))
-            a.EducationBase = eduBase;
+        {
+            var sb = await _db.StudyBases.FirstOrDefaultAsync(b => b.Code == eduBase, ct);
+            d.StudyBaseId = sb?.Id ?? (eduBase == EducationBase.Grade11 ? 2 : 1);
+            d.StudyBase = sb;
+        }
 
-        if (!string.IsNullOrWhiteSpace(f.InstitutionName)) a.PreviousSchoolName = f.InstitutionName.Trim();
-        if (!string.IsNullOrWhiteSpace(f.DocumentNumber)) a.CertificateNumber = f.DocumentNumber.Trim();
+        if (!string.IsNullOrWhiteSpace(f.InstitutionName)) d.PreviousSchoolName = f.InstitutionName.Trim();
+        if (!string.IsNullOrWhiteSpace(f.DocumentNumber)) d.CertificateNumber = f.DocumentNumber.Trim();
 
         if (DateOnly.TryParse(f.IssueDate, CultureInfo.InvariantCulture, out var cDate) ||
             DateOnly.TryParseExact(f.IssueDate, "dd.MM.yyyy", out cDate))
-            a.CertificateIssueDate = cDate;
+            d.CertificateIssueDate = cDate;
 
         if (f.CalculatedAverageScore.HasValue)
-            a.AverageCertificateScore = f.CalculatedAverageScore;
+            d.AverageCertificateScore = f.CalculatedAverageScore;
 
+        d.UpdatedAt = DateTime.UtcNow;
         a.UpdatedAt = DateTime.UtcNow;
     }
 

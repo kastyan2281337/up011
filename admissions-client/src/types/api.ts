@@ -9,7 +9,9 @@ export type ApplicationStatus =
   | 'UnderReview'
   | 'NeedsCorrection'
   | 'Accepted'
-  | 'Rejected';
+  | 'Rejected'
+  | 'Enrolled';
+export type EnrollmentStatus = 'Submitted' | 'Accepted' | 'Rejected' | 'Enrolled';
 export type DocumentType =
   | 'Passport'
   | 'Certificate'
@@ -18,6 +20,17 @@ export type DocumentType =
   | 'Photo'
   | 'Other';
 export type DocumentVerificationStatus = 'Pending' | 'Verified' | 'Rejected';
+
+export interface LoginChallenge {
+  requiresTwoFactor: boolean;
+  challengeToken: string;
+  email: string;
+  expiresAt: string;
+  deliveryMethod: string;
+  sentViaSmtp: boolean;
+  message: string;
+  devCodeHint?: string | null;
+}
 
 export interface UserSummary {
   id: number;
@@ -29,6 +42,7 @@ export interface UserSummary {
   displayName: string;
   applicantId?: number | null;
   employeeId?: number | null;
+  isStudent?: boolean | null;
 }
 
 export interface AuthResponse {
@@ -48,6 +62,7 @@ export interface ApplicantProfile {
   gender?: Gender | null;
   phone?: string | null;
   address?: string | null;
+  isStudent: boolean;
   snils?: string | null;
   passportSeriesNumber?: string | null;
   passportIssuedBy?: string | null;
@@ -64,6 +79,8 @@ export interface ApplicantProfile {
 
 export interface ApplicantDashboard {
   greetingName: string;
+  isStudent: boolean;
+  enrolledGroupName?: string | null;
   profileCompletenessPercent: number;
   hasSnils: boolean;
   averageCertificateScore?: number | null;
@@ -87,11 +104,31 @@ export interface Organization {
   programsCount: number;
 }
 
+export interface SubjectItem {
+  id: number;
+  name: string;
+  code: string;
+  programsCount: number;
+  groupsCount: number;
+}
+
+export interface StudentGroup {
+  id: number;
+  name: string;
+  subjectId: number;
+  subjectName: string;
+  subjectCode: string;
+  admissionYear: number;
+  course: number;
+  studentsCount: number;
+}
+
 export interface StudyProgram {
   id: number;
   organizationId: number;
   organizationName: string;
   organizationShortName: string;
+  subjectId: number;
   name: string;
   code: string;
   educationLevel: string;
@@ -112,9 +149,11 @@ export interface ApplicationListItem {
   applicantId: number;
   applicantFullName: string;
   applicantEmail: string;
+  isStudent: boolean;
   snils?: string | null;
   averageCertificateScore?: number | null;
   programId: number;
+  subjectId: number;
   programCode: string;
   programName: string;
   organizationShortName: string;
@@ -125,10 +164,29 @@ export interface ApplicationListItem {
   priority: number;
   originalSubmitted: boolean;
   status: ApplicationStatus;
+  enrollmentStatus?: EnrollmentStatus | null;
+  groupId?: number | null;
+  groupName?: string | null;
   comment?: string | null;
   documentsCount: number;
   createdAt: string;
   submittedAt?: string | null;
+}
+
+export interface ApplicationEnrollmentItem {
+  id: number;
+  applicationId: number;
+  applicantId: number;
+  applicantFullName: string;
+  isStudent: boolean;
+  programId: number;
+  programCode: string;
+  programName: string;
+  subjectId: number;
+  status: EnrollmentStatus;
+  groupId?: number | null;
+  groupName?: string | null;
+  updatedAt: string;
 }
 
 export interface CertificateGrade {
@@ -242,6 +300,7 @@ export interface PagedResult<T> {
 
 export interface AdminStats {
   totalApplicants: number;
+  totalStudents: number;
   totalApplications: number;
   draftApplications: number;
   submittedApplications: number;
@@ -249,8 +308,11 @@ export interface AdminStats {
   needsCorrectionApplications: number;
   acceptedApplications: number;
   rejectedApplications: number;
+  enrolledApplications: number;
   totalOrganizations: number;
   totalPrograms: number;
+  totalSubjects: number;
+  totalGroups: number;
   totalDocuments: number;
   byProgram: {
     programId: number;
@@ -258,6 +320,7 @@ export interface AdminStats {
     name: string;
     totalCount: number;
     acceptedCount: number;
+    enrolledCount: number;
     budgetSeats: number;
   }[];
 }
@@ -271,6 +334,7 @@ export interface UserManagementItem {
   fullName: string;
   position?: string | null;
   department?: string | null;
+  isStudent?: boolean | null;
   applicationsCount: number;
 }
 

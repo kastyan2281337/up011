@@ -15,7 +15,7 @@ import {
   formatFileSize,
 } from '../lib/formatters';
 import { Link, useParams } from '../lib/router';
-import { ApplicationDetail, ApplicationStatus, DocumentItem } from '../types/api';
+import { ApplicationDetail, ApplicationStatus, DocumentItem, StudentGroup } from '../types/api';
 
 export function OfficerApplicationDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -26,6 +26,8 @@ export function OfficerApplicationDetailPage() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const [newStatus, setNewStatus] = useState<ApplicationStatus>('UnderReview');
+  const [selectedGroupId, setSelectedGroupId] = useState<number | ''>('');
+  const [groups, setGroups] = useState<StudentGroup[]>([]);
   const [statusComment, setStatusComment] = useState('');
   const [savingStatus, setSavingStatus] = useState(false);
 
@@ -39,6 +41,14 @@ export function OfficerApplicationDetailPage() {
       const data = await apiClient.get<ApplicationDetail>(`/applications/${id}`);
       setDetail(data);
       setNewStatus(data.summary.status);
+      setSelectedGroupId(data.summary.groupId ?? '');
+      const subjectGroups = await apiClient.get<StudentGroup[]>('/groups', {
+        subjectId: data.summary.subjectId,
+      });
+      setGroups(subjectGroups);
+      if (!data.summary.groupId && subjectGroups[0]) {
+        setSelectedGroupId(subjectGroups[0].id);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки заявления.');
     } finally {
@@ -59,6 +69,7 @@ export function OfficerApplicationDetailPage() {
     try {
       await apiClient.patch(`/applications/${id}/status`, {
         newStatus,
+        groupId: newStatus === 'Enrolled' && selectedGroupId ? Number(selectedGroupId) : null,
         comment: statusComment.trim() || null,
       });
       setStatusComment('');
@@ -116,7 +127,14 @@ export function OfficerApplicationDetailPage() {
             </p>
           </div>
         </div>
-        <StatusBadge status={summary.status} />
+        <div className="flex flex-wrap items-center gap-2">
+          {summary.isStudent && (
+            <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+              Студент {summary.groupName ? `• ${summary.groupName}` : ''}
+            </span>
+          )}
+          <StatusBadge status={summary.status} />
+        </div>
       </div>
 
       {error && (
@@ -308,6 +326,29 @@ export function OfficerApplicationDetailPage() {
                 ))}
               </select>
             </div>
+            {newStatus === 'Enrolled' && (
+              <div>
+                <label className="label-text">Учебная группа (для зачисления)</label>
+                <select
+                  className="input-field"
+                  value={selectedGroupId}
+                  onChange={(e) => setSelectedGroupId(e.target.value ? Number(e.target.value) : '')}
+                >
+                  {groups.length === 0 ? (
+                    <option value="">Нет созданных групп для специальности</option>
+                  ) : (
+                    groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name} ({g.admissionYear} г., {g.course} курс)
+                      </option>
+                    ))
+                  )}
+                </select>
+                <p className="mt-1 text-[11px] text-indigo-700">
+                  При статусе «Поступил» абитуриент получит флаг «Студент» и будет привязан к выбранной группе.
+                </p>
+              </div>
+            )}
             <div>
               <label className="label-text">Комментарий / замечание абитуриенту</label>
               <textarea

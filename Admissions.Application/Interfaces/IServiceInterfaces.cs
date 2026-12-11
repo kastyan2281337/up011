@@ -8,11 +8,18 @@ public interface IPasswordHasher
 {
     string Hash(string password);
     bool Verify(string password, string passwordHash);
+    bool IsHashed(string storedValue);
 }
 
 public interface IJwtTokenGenerator
 {
     (string Token, DateTime ExpiresAt) GenerateToken(User user, string displayName);
+}
+
+public interface IEmailSender
+{
+    bool IsSmtpConfigured { get; }
+    Task<bool> SendTwoFactorCodeAsync(string toEmail, string displayName, string code, CancellationToken cancellationToken = default);
 }
 
 public record StoredFileResult(string StoredFileName, string RelativePath, string ContentType, long FileSizeBytes);
