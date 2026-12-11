@@ -17,7 +17,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<LoginChallenge>;
   verifyTwoFactor: (challengeToken: string, code: string) => Promise<UserSummary>;
   resendTwoFactor: (challengeToken: string) => Promise<LoginChallenge>;
-  register: (payload: RegisterPayload) => Promise<UserSummary>;
+  register: (payload: RegisterPayload) => Promise<LoginChallenge>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
 }
@@ -66,10 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (payload: RegisterPayload) => {
-    const res = await apiClient.post<AuthResponse>('/auth/register', payload);
-    setStoredToken(res.token);
-    setUser(res.user);
-    return res.user;
+    return await apiClient.post<LoginChallenge>('/auth/register', payload);
   };
 
   const logout = async () => {
