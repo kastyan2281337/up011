@@ -717,7 +717,7 @@
     ],
     "ReturnTypes": [
       {
-        "Type": "Admissions.Application.DTOs.Auth.AuthResponseDto",
+        "Type": "Admissions.Application.DTOs.Auth.LoginChallengeDto",
         "MediaTypes": [
           "application/json"
         ],
