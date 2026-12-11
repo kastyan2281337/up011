@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Admissions.Application</name>
+    </assembly>
+    <members>
+        <member name="P:Admissions.Application.DTOs.Auth.LoginChallengeDto.DevCodeHint">
+            <summary>
+            Заполняется только в Dev-режиме при отключённом SMTP для удобной проверки входа.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Catalog.UpsertProgramRequestDto.SubjectId">
+            <summary>
+            Необязательный ID существующей специальности из справочника Subjects (если не указан — ищется/создаётся по Code и Name).
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Ocr.RunOcrRequestDto.Engine">
+            <summary>
+            Движок распознавания: auto, tesseract, paddleocr, easyocr.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Ocr.RunOcrRequestDto.AllowExternalAiConsent">
+            <summary>
+            Явное согласие абитуриента на передачу извлечённого текста во внешний AI API (OpenAI), если он настроен администратором.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Ocr.ConfirmRecognizedDataRequestDto.ApplyToProfile">
+            <summary>
+            Автоматически подставить подтверждённые поля в профиль/анкету абитуриента.
+            </summary>
+        </member>
+    </members>
+</doc>
