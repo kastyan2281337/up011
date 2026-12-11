@@ -5,17 +5,19 @@ import {
   EducationBase,
   EducationBasis,
   EducationForm,
+  EnrollmentStatus,
   Gender,
   UserRole,
 } from '../types/api';
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   Draft: 'Черновик',
-  Submitted: 'Отправлено',
+  Submitted: 'Подано (Отправлено)',
   UnderReview: 'На проверке',
   NeedsCorrection: 'Требуются исправления',
   Accepted: 'Принято',
-  Rejected: 'Отклонено',
+  Rejected: 'Отказ',
+  Enrolled: 'Поступил',
 };
 
 export const STATUS_COLORS: Record<ApplicationStatus, string> = {
@@ -25,6 +27,21 @@ export const STATUS_COLORS: Record<ApplicationStatus, string> = {
   NeedsCorrection: 'bg-amber-50 text-amber-800 border-amber-200',
   Accepted: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   Rejected: 'bg-red-50 text-red-700 border-red-200',
+  Enrolled: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+};
+
+export const ENROLLMENT_STATUS_LABELS: Record<EnrollmentStatus, string> = {
+  Submitted: 'Подано',
+  Accepted: 'Принято',
+  Rejected: 'Отказ',
+  Enrolled: 'Поступил',
+};
+
+export const ENROLLMENT_STATUS_COLORS: Record<EnrollmentStatus, string> = {
+  Submitted: 'bg-sky-50 text-sky-700 border-sky-200',
+  Accepted: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Rejected: 'bg-red-50 text-red-700 border-red-200',
+  Enrolled: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 };
 
 export const DOC_TYPE_LABELS: Record<DocumentType, string> = {

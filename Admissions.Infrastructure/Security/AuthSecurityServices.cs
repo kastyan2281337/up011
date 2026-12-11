@@ -1,22 +1,57 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Mail;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Admissions.Application.Interfaces;
 using Admissions.Domain.Entities;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Admissions.Infrastructure.Security;
 
-public class PlainTextPasswordHasher : IPasswordHasher
+public class Pbkdf2PasswordHasher : IPasswordHasher
 {
-    public string Hash(string password) => password;
+    private const string Prefix = "PBKDF2";
+    private const int Iterations = 100_000;
+    private const int SaltSize = 16;
+    private const int KeySize = 32;
 
-    public bool Verify(string password, string storedPassword)
+    public string Hash(string password)
     {
-        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(storedPassword))
+        var salt = RandomNumberGenerator.GetBytes(SaltSize);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, KeySize);
+        return $"{Prefix}${Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+    }
+
+    public bool IsHashed(string storedValue) =>
+        !string.IsNullOrWhiteSpace(storedValue) && storedValue.StartsWith($"{Prefix}$", StringComparison.Ordinal);
+
+    public bool Verify(string password, string storedHash)
+    {
+        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(storedHash))
             return false;
-        return string.Equals(password, storedPassword, StringComparison.Ordinal);
+
+        if (!IsHashed(storedHash))
+            return false;
+
+        var parts = storedHash.Split('$', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 4 || !int.TryParse(parts[1], out var iterations))
+            return false;
+
+        try
+        {
+            var salt = Convert.FromBase64String(parts[2]);
+            var expectedHash = Convert.FromBase64String(parts[3]);
+            var actualHash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, expectedHash.Length);
+            return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
+        }
+        catch
+        {
+            return false;
+        }
     }
 }
 
@@ -59,5 +94,89 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             signingCredentials: credentials);
 
         return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
+    }
+}
+
+public class SmtpEmailSender : IEmailSender
+{
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<SmtpEmailSender> _logger;
+
+    public SmtpEmailSender(IConfiguration configuration, ILogger<SmtpEmailSender> logger)
+    {
+        _configuration = configuration;
+        _logger = logger;
+    }
+
+    public bool IsSmtpConfigured =>
+        bool.TryParse(_configuration["Smtp:Enabled"], out var enabled) && enabled &&
+        !string.IsNullOrWhiteSpace(_configuration["Smtp:Host"]);
+
+    public async Task<bool> SendTwoFactorCodeAsync(
+        string toEmail,
+        string displayName,
+        string code,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsSmtpConfigured)
+        {
+            _logger.LogInformation("[2FA Dev-Fallback] Код подтверждения входа для {Email}: {Code} (действует 5 минут)", toEmail, code);
+            return false;
+        }
+
+        try
+        {
+            var host = _configuration["Smtp:Host"]!;
+            var port = int.TryParse(_configuration["Smtp:Port"], out var p) ? p : 587;
+            var enableSsl = !bool.TryParse(_configuration["Smtp:EnableSsl"], out var ssl) || ssl;
+            var username = _configuration["Smtp:Username"] ?? string.Empty;
+            var password = _configuration["Smtp:Password"] ?? string.Empty;
+            var fromEmail = string.IsNullOrWhiteSpace(_configuration["Smtp:FromEmail"])
+                ? (string.IsNullOrWhiteSpace(username) ? "noreply@admissions.local" : username)
+                : _configuration["Smtp:FromEmail"]!;
+            var fromName = _configuration["Smtp:FromName"] ?? "Электронная приёмная абитуриентов";
+
+            using var client = new SmtpClient(host, port)
+            {
+                EnableSsl = enableSsl,
+                DeliveryMethod = SmtpDeliveryMethod.Network,
+                UseDefaultCredentials = false
+            };
+
+            if (!string.IsNullOrWhiteSpace(username))
+                client.Credentials = new NetworkCredential(username, password);
+
+            using var mail = new MailMessage
+            {
+                From = new MailAddress(fromEmail, fromName, Encoding.UTF8),
+                Subject = "Код подтверждения входа (2FA) — Электронная приёмная",
+                SubjectEncoding = Encoding.UTF8,
+                BodyEncoding = Encoding.UTF8,
+                IsBodyHtml = true,
+                Body = $"""
+                       <div style="font-family: Arial, sans-serif; color: #1e293b; max-width: 520px;">
+                         <h2 style="color: #1d4ed8;">Подтверждение входа в систему</h2>
+                         <p>Здравствуйте, <strong>{WebUtility.HtmlEncode(displayName)}</strong>!</p>
+                         <p>Ваш одноразовый код для входа в ИС «Электронная приёмная абитуриентов»:</p>
+                         <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; padding: 14px 20px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; display: inline-block; color: #1e3a8a;">
+                           {WebUtility.HtmlEncode(code)}
+                         </div>
+                         <p style="margin-top: 16px; font-size: 13px; color: #64748b;">Код действителен 5 минут. Если вы не запрашивали вход, проигнорируйте это письмо.</p>
+                       </div>
+                       """
+            };
+            mail.To.Add(toEmail);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await client.SendMailAsync(mail, cancellationToken);
+            _logger.LogInformation("2FA код успешно отправлен по SMTP на {Email}", toEmail);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Не удалось отправить 2FA код через SMTP для {Email}. Переход в Dev-режим.", toEmail);
+            _logger.LogInformation("[2FA Fallback] Код для {Email}: {Code}", toEmail, code);
+            return false;
+        }
     }
 }

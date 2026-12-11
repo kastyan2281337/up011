@@ -48,9 +48,14 @@ export function ApplicantDashboardPage() {
           <h1 className="mt-1 text-2xl font-bold text-slate-900">
             Добро пожаловать, {dashboard.greetingName}!
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Управляйте анкетой, документами, результатами OCR и приоритетами специальностей СПО.
-          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+            <span>Управляйте анкетой, документами, результатами OCR и приоритетами специальностей СПО.</span>
+            {dashboard.isStudent && (
+              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                Статус: Студент {dashboard.enrolledGroupName ? `• Группа ${dashboard.enrolledGroupName}` : ''}
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to="/applicant/profile" className="btn-secondary">

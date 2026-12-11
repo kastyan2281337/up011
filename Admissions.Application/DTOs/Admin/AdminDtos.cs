@@ -6,6 +6,7 @@ namespace Admissions.Application.DTOs.Admin;
 public class AdminStatsDto
 {
     public int TotalApplicants { get; set; }
+    public int TotalStudents { get; set; }
     public int TotalApplications { get; set; }
     public int DraftApplications { get; set; }
     public int SubmittedApplications { get; set; }
@@ -13,8 +14,11 @@ public class AdminStatsDto
     public int NeedsCorrectionApplications { get; set; }
     public int AcceptedApplications { get; set; }
     public int RejectedApplications { get; set; }
+    public int EnrolledApplications { get; set; }
     public int TotalOrganizations { get; set; }
     public int TotalPrograms { get; set; }
+    public int TotalSubjects { get; set; }
+    public int TotalGroups { get; set; }
     public int TotalDocuments { get; set; }
     public IReadOnlyList<ProgramApplicationCountDto> ByProgram { get; set; } = Array.Empty<ProgramApplicationCountDto>();
 }
@@ -26,6 +30,7 @@ public class ProgramApplicationCountDto
     public string Name { get; set; } = string.Empty;
     public int TotalCount { get; set; }
     public int AcceptedCount { get; set; }
+    public int EnrolledCount { get; set; }
     public int BudgetSeats { get; set; }
 }
 
@@ -39,6 +44,7 @@ public class UserManagementDto
     public string FullName { get; set; } = string.Empty;
     public string? Position { get; set; }
     public string? Department { get; set; }
+    public bool? IsStudent { get; set; }
     public int ApplicationsCount { get; set; }
 }
 

@@ -40,6 +40,37 @@ public class LoginRequestDto
     public string Password { get; set; } = string.Empty;
 }
 
+public class VerifyTwoFactorRequestDto
+{
+    [Required(ErrorMessage = "Токен подтверждения обязателен")]
+    public string ChallengeToken { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Код подтверждения обязателен")]
+    [StringLength(6, MinimumLength = 6, ErrorMessage = "Код должен состоять из 6 цифр")]
+    public string Code { get; set; } = string.Empty;
+}
+
+public class ResendTwoFactorRequestDto
+{
+    [Required(ErrorMessage = "Токен подтверждения обязателен")]
+    public string ChallengeToken { get; set; } = string.Empty;
+}
+
+public class LoginChallengeDto
+{
+    public bool RequiresTwoFactor { get; set; } = true;
+    public string ChallengeToken { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public DateTime ExpiresAt { get; set; }
+    public string DeliveryMethod { get; set; } = "Email";
+    public bool SentViaSmtp { get; set; }
+    public string Message { get; set; } = string.Empty;
+    /// <summary>
+    /// Заполняется только в Dev-режиме при отключённом SMTP для удобной проверки входа.
+    /// </summary>
+    public string? DevCodeHint { get; set; }
+}
+
 public class UserSummaryDto
 {
     public int Id { get; set; }
@@ -51,6 +82,7 @@ public class UserSummaryDto
     public string DisplayName { get; set; } = string.Empty;
     public int? ApplicantId { get; set; }
     public int? EmployeeId { get; set; }
+    public bool? IsStudent { get; set; }
 }
 
 public class AuthResponseDto

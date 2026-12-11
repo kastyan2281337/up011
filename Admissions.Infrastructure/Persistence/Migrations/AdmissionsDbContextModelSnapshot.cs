@@ -3,6 +3,7 @@ using System;
 using Admissions.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
@@ -29,23 +30,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
-                    b.Property<decimal?>("AverageCertificateScore")
-                        .HasPrecision(4, 2)
-                        .HasColumnType("decimal(4,2)");
-
                     b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("date");
-
-                    b.Property<DateOnly?>("CertificateIssueDate")
-                        .HasColumnType("date");
-
-                    b.Property<string>("CertificateNumber")
-                        .HasMaxLength(60)
-                        .HasColumnType("varchar(60)");
-
-                    b.Property<string>("EducationBase")
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
 
                     b.Property<string>("FirstName")
                         .HasMaxLength(100)
@@ -55,6 +41,11 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<bool>("IsStudent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("LastName")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -62,6 +53,48 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Property<string>("MiddleName")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsStudent");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.HasIndex("LastName", "FirstName");
+
+                    b.ToTable("Applicants", (string)null);
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.ApplicantDocumentsData", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("ApplicantId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("AverageCertificateScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<DateOnly?>("CertificateIssueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("CertificateNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
 
                     b.Property<DateOnly?>("PassportIssueDate")
                         .HasColumnType("date");
@@ -74,10 +107,6 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
 
-                    b.Property<string>("Phone")
-                        .HasMaxLength(30)
-                        .HasColumnType("varchar(30)");
-
                     b.Property<string>("PreviousSchoolName")
                         .HasMaxLength(300)
                         .HasColumnType("varchar(300)");
@@ -86,22 +115,22 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<int?>("StudyBaseId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
+
+                    b.HasIndex("ApplicantId")
+                        .IsUnique();
 
                     b.HasIndex("Snils");
 
-                    b.HasIndex("UserId")
-                        .IsUnique();
+                    b.HasIndex("StudyBaseId");
 
-                    b.HasIndex("LastName", "FirstName");
-
-                    b.ToTable("Applicants", (string)null);
+                    b.ToTable("ApplicantDocumentsData", (string)null);
                 });
 
             modelBuilder.Entity("Admissions.Domain.Entities.Application", b =>
@@ -155,6 +184,49 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Applications_Priority_Positive", "`Priority` >= 1");
                         });
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.ApplicationEnrollment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("ApplicantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GroupId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique();
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("ProgramId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("ApplicantId", "ProgramId")
+                        .IsUnique();
+
+                    b.ToTable("ApplicationEnrollments", (string)null);
                 });
 
             modelBuilder.Entity("Admissions.Domain.Entities.ApplicationHistory", b =>
@@ -259,6 +331,114 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.HasIndex("ApplicationId");
 
                     b.ToTable("Documents", (string)null);
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.EducationBasisLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("EducationBases", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Budget",
+                            Name = "Бюджет"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Paid",
+                            Name = "Платное"
+                        });
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.EducationFormLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("EducationForms", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "FullTime",
+                            Name = "Очная"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "PartTime",
+                            Name = "Очно-заочная"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "Extramural",
+                            Name = "Заочная"
+                        });
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.EducationLevelLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("EducationLevels", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "СПО"
+                        });
                 });
 
             modelBuilder.Entity("Admissions.Domain.Entities.EducationalOrganization", b =>
@@ -366,24 +546,82 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.ToTable("RecognizedData", (string)null);
                 });
 
+            modelBuilder.Entity("Admissions.Domain.Entities.StudentGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("AdmissionYear")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Course")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("SubjectId");
+
+                    b.ToTable("Groups", (string)null);
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.StudyBase", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("StudyBases", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Grade9",
+                            Name = "На базе 9 классов"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Grade11",
+                            Name = "На базе 11 классов"
+                        });
+                });
+
             modelBuilder.Entity("Admissions.Domain.Entities.StudyProgram", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    b.Property<string>("BaseEducation")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
-
                     b.Property<int>("BudgetSeats")
                         .HasColumnType("int");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("varchar(30)");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
@@ -392,28 +630,17 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Property<int>("DurationMonths")
                         .HasColumnType("int");
 
-                    b.Property<string>("EducationBasis")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                    b.Property<int>("EducationBasisId")
+                        .HasColumnType("int");
 
-                    b.Property<string>("EducationForm")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("varchar(30)");
+                    b.Property<int>("EducationFormId")
+                        .HasColumnType("int");
 
-                    b.Property<string>("EducationLevel")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
+                    b.Property<int>("EducationLevelId")
+                        .HasColumnType("int");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("tinyint(1)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("varchar(250)");
 
                     b.Property<int>("OrganizationId")
                         .HasColumnType("int");
@@ -427,13 +654,54 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RequiresMedicalCertificate")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<int>("StudyBaseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("EducationBasisId");
+
+                    b.HasIndex("EducationFormId");
+
+                    b.HasIndex("EducationLevelId");
 
                     b.HasIndex("IsActive");
 
-                    b.HasIndex("OrganizationId", "Code", "BaseEducation", "EducationForm", "EducationBasis");
+                    b.HasIndex("StudyBaseId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("OrganizationId", "SubjectId", "StudyBaseId", "EducationFormId", "EducationBasisId")
+                        .HasDatabaseName("IX_Programs_Composite");
 
                     b.ToTable("Programs", (string)null);
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.Subject", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("varchar(250)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Subjects", (string)null);
                 });
 
             modelBuilder.Entity("Admissions.Domain.Entities.SystemSetting", b =>
@@ -467,6 +735,47 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.ToTable("SystemSettings", (string)null);
                 });
 
+            modelBuilder.Entity("Admissions.Domain.Entities.TwoFactorCode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ChallengeToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsUsed")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChallengeToken")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("TwoFactorCodes", (string)null);
+                });
+
             modelBuilder.Entity("Admissions.Domain.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -484,10 +793,10 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("tinyint(1)");
 
-                    b.Property<string>("Password")
+                    b.Property<string>("PasswordHash")
                         .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -513,6 +822,24 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Admissions.Domain.Entities.ApplicantDocumentsData", b =>
+                {
+                    b.HasOne("Admissions.Domain.Entities.Applicant", "Applicant")
+                        .WithOne("DocumentsData")
+                        .HasForeignKey("Admissions.Domain.Entities.ApplicantDocumentsData", "ApplicantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Admissions.Domain.Entities.StudyBase", "StudyBase")
+                        .WithMany("ApplicantDocuments")
+                        .HasForeignKey("StudyBaseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Applicant");
+
+                    b.Navigation("StudyBase");
+                });
+
             modelBuilder.Entity("Admissions.Domain.Entities.Application", b =>
                 {
                     b.HasOne("Admissions.Domain.Entities.Applicant", "Applicant")
@@ -528,6 +855,40 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Applicant");
+
+                    b.Navigation("Program");
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.ApplicationEnrollment", b =>
+                {
+                    b.HasOne("Admissions.Domain.Entities.Applicant", "Applicant")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("ApplicantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Admissions.Domain.Entities.Application", "Application")
+                        .WithOne("Enrollment")
+                        .HasForeignKey("Admissions.Domain.Entities.ApplicationEnrollment", "ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Admissions.Domain.Entities.StudentGroup", "Group")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Admissions.Domain.Entities.StudyProgram", "Program")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Applicant");
+
+                    b.Navigation("Application");
+
+                    b.Navigation("Group");
 
                     b.Navigation("Program");
                 });
@@ -592,15 +953,77 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Navigation("Document");
                 });
 
+            modelBuilder.Entity("Admissions.Domain.Entities.StudentGroup", b =>
+                {
+                    b.HasOne("Admissions.Domain.Entities.Subject", "Subject")
+                        .WithMany("Groups")
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Subject");
+                });
+
             modelBuilder.Entity("Admissions.Domain.Entities.StudyProgram", b =>
                 {
+                    b.HasOne("Admissions.Domain.Entities.EducationBasisLookup", "EducationBasis")
+                        .WithMany("Programs")
+                        .HasForeignKey("EducationBasisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Admissions.Domain.Entities.EducationFormLookup", "EducationForm")
+                        .WithMany("Programs")
+                        .HasForeignKey("EducationFormId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Admissions.Domain.Entities.EducationLevelLookup", "EducationLevel")
+                        .WithMany("Programs")
+                        .HasForeignKey("EducationLevelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Admissions.Domain.Entities.EducationalOrganization", "Organization")
                         .WithMany("Programs")
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Admissions.Domain.Entities.StudyBase", "StudyBase")
+                        .WithMany("Programs")
+                        .HasForeignKey("StudyBaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Admissions.Domain.Entities.Subject", "Subject")
+                        .WithMany("Programs")
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EducationBasis");
+
+                    b.Navigation("EducationForm");
+
+                    b.Navigation("EducationLevel");
+
                     b.Navigation("Organization");
+
+                    b.Navigation("StudyBase");
+
+                    b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.TwoFactorCode", b =>
+                {
+                    b.HasOne("Admissions.Domain.Entities.User", "User")
+                        .WithMany("TwoFactorCodes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Admissions.Domain.Entities.Applicant", b =>
@@ -608,11 +1031,17 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Navigation("Applications");
 
                     b.Navigation("Documents");
+
+                    b.Navigation("DocumentsData");
+
+                    b.Navigation("Enrollments");
                 });
 
             modelBuilder.Entity("Admissions.Domain.Entities.Application", b =>
                 {
                     b.Navigation("Documents");
+
+                    b.Navigation("Enrollment");
 
                     b.Navigation("History");
                 });
@@ -622,14 +1051,50 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Navigation("RecognizedData");
                 });
 
+            modelBuilder.Entity("Admissions.Domain.Entities.EducationBasisLookup", b =>
+                {
+                    b.Navigation("Programs");
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.EducationFormLookup", b =>
+                {
+                    b.Navigation("Programs");
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.EducationLevelLookup", b =>
+                {
+                    b.Navigation("Programs");
+                });
+
             modelBuilder.Entity("Admissions.Domain.Entities.EducationalOrganization", b =>
                 {
+                    b.Navigation("Programs");
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.StudentGroup", b =>
+                {
+                    b.Navigation("Enrollments");
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.StudyBase", b =>
+                {
+                    b.Navigation("ApplicantDocuments");
+
                     b.Navigation("Programs");
                 });
 
             modelBuilder.Entity("Admissions.Domain.Entities.StudyProgram", b =>
                 {
                     b.Navigation("Applications");
+
+                    b.Navigation("Enrollments");
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.Subject", b =>
+                {
+                    b.Navigation("Groups");
+
+                    b.Navigation("Programs");
                 });
 
             modelBuilder.Entity("Admissions.Domain.Entities.User", b =>
@@ -637,6 +1102,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Navigation("Applicant");
 
                     b.Navigation("Employee");
+
+                    b.Navigation("TwoFactorCodes");
                 });
 #pragma warning restore 612, 618
         }

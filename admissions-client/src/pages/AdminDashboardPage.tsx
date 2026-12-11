@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Plus, Settings, Shield, Trash2, Users } from 'lucide-react';
+import { Building2, GraduationCap, Plus, Settings, Shield, Trash2, Users } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { EDU_BASE_LABELS, EDU_BASIS_LABELS, EDU_FORM_LABELS, ROLE_LABELS } from '../lib/formatters';
 import {
@@ -8,19 +8,26 @@ import {
   EducationBasis,
   EducationForm,
   Organization,
+  StudentGroup,
   StudyProgram,
+  SubjectItem,
   SystemSettings,
   UserManagementItem,
   UserRole,
 } from '../types/api';
 
 export function AdminDashboardPage() {
-  const [tab, setTab] = useState<'stats' | 'programs' | 'orgs' | 'users' | 'settings'>('stats');
+  const [tab, setTab] = useState<'stats' | 'programs' | 'groups' | 'orgs' | 'users' | 'settings'>('stats');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [orgs, setOrgs] = useState<Organization[]>([]);
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [groups, setGroups] = useState<StudentGroup[]>([]);
   const [programs, setPrograms] = useState<StudyProgram[]>([]);
   const [users, setUsers] = useState<UserManagementItem[]>([]);
   const [settings, setSettings] = useState<SystemSettings | null>(null);
+
+  const [newSubject, setNewSubject] = useState({ code: '', name: '' });
+  const [newGroup, setNewGroup] = useState({ name: '', subjectId: 0, admissionYear: 2026, course: 1 });
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -50,20 +57,27 @@ export function AdminDashboardPage() {
 
   const loadAll = async () => {
     try {
-      const [s, o, p, u, cfg] = await Promise.all([
+      const [s, o, p, u, cfg, subj, grp] = await Promise.all([
         apiClient.get<AdminStats>('/admin/stats'),
         apiClient.get<Organization[]>('/organizations', { includeInactive: true }),
         apiClient.get<StudyProgram[]>('/programs', { includeInactive: true }),
         apiClient.get<UserManagementItem[]>('/admin/users'),
         apiClient.get<SystemSettings>('/admin/settings'),
+        apiClient.get<SubjectItem[]>('/subjects'),
+        apiClient.get<StudentGroup[]>('/groups'),
       ]);
       setStats(s);
       setOrgs(o);
       setPrograms(p);
       setUsers(u);
       setSettings(cfg);
+      setSubjects(subj);
+      setGroups(grp);
       if (!newProgram.organizationId && o[0]) {
         setNewProgram((prev) => ({ ...prev, organizationId: o[0].id }));
+      }
+      if (!newGroup.subjectId && subj[0]) {
+        setNewGroup((prev) => ({ ...prev, subjectId: subj[0].id }));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки админ-панели.');
@@ -73,6 +87,45 @@ export function AdminDashboardPage() {
   useEffect(() => {
     void loadAll();
   }, []);
+
+  const handleCreateSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.post('/subjects', newSubject);
+      setNewSubject({ code: '', name: '' });
+      setSuccess('Специальность (Subject) добавлена.');
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось добавить специальность.');
+    }
+  };
+
+  const handleCreateGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.post('/groups', newGroup);
+      setNewGroup((prev) => ({ ...prev, name: '' }));
+      setSuccess('Учебная группа добавлена.');
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось создать группу.');
+    }
+  };
+
+  const handleDeleteGroup = async (id: number) => {
+    setError(null);
+    try {
+      await apiClient.delete(`/groups/${id}`);
+      setSuccess('Учебная группа удалена.');
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось удалить группу.');
+    }
+  };
 
   const handleCreateOrg = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,7 +272,8 @@ export function AdminDashboardPage() {
       <div className="flex flex-wrap gap-2">
         {[
           { id: 'stats', label: 'Статистика', icon: Shield },
-          { id: 'programs', label: `Специальности (${programs.length})`, icon: Plus },
+          { id: 'programs', label: `Программы (${programs.length})`, icon: Plus },
+          { id: 'groups', label: `Группы и специальности (${groups.length})`, icon: GraduationCap },
           { id: 'orgs', label: `Организации (${orgs.length})`, icon: Building2 },
           { id: 'users', label: `Пользователи (${users.length})`, icon: Users },
           { id: 'settings', label: 'Настройки системы', icon: Settings },
@@ -251,22 +305,24 @@ export function AdminDashboardPage() {
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="card p-5">
-              <div className="text-xs text-slate-500">Абитуриентов</div>
-              <div className="mt-1 text-3xl font-bold text-slate-900">{stats.totalApplicants}</div>
+              <div className="text-xs text-slate-500">Абитуриентов / Студентов</div>
+              <div className="mt-1 text-3xl font-bold text-slate-900">
+                {stats.totalApplicants} <span className="text-lg font-semibold text-indigo-600">/ {stats.totalStudents}</span>
+              </div>
             </div>
             <div className="card p-5">
               <div className="text-xs text-slate-500">Всего заявлений</div>
               <div className="mt-1 text-3xl font-bold text-slate-900">{stats.totalApplications}</div>
             </div>
             <div className="card p-5">
-              <div className="text-xs text-slate-500">На проверке / отправлено</div>
-              <div className="mt-1 text-3xl font-bold text-blue-700">
-                {stats.underReviewApplications + stats.submittedApplications}
-              </div>
+              <div className="text-xs text-slate-500">Зачислено (Поступил)</div>
+              <div className="mt-1 text-3xl font-bold text-indigo-700">{stats.enrolledApplications}</div>
             </div>
             <div className="card p-5">
-              <div className="text-xs text-slate-500">Принятых заявлений</div>
-              <div className="mt-1 text-3xl font-bold text-emerald-700">{stats.acceptedApplications}</div>
+              <div className="text-xs text-slate-500">Специальностей / Групп</div>
+              <div className="mt-1 text-3xl font-bold text-emerald-700">
+                {stats.totalSubjects} / {stats.totalGroups}
+              </div>
             </div>
           </div>
 
@@ -475,6 +531,129 @@ export function AdminDashboardPage() {
         </div>
       )}
 
+      {tab === 'groups' && (
+        <div className="space-y-6">
+          <form onSubmit={handleCreateSubject} className="card space-y-4 p-6">
+            <h2 className="text-base font-semibold text-slate-900">Добавить специальность (таблица Subjects)</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <input
+                required
+                className="input-field"
+                placeholder="Код (например, 09.02.07)"
+                value={newSubject.code}
+                onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value })}
+              />
+              <input
+                required
+                className="input-field sm:col-span-2"
+                placeholder="Наименование специальности"
+                value={newSubject.name}
+                onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })}
+              />
+            </div>
+            <button type="submit" className="btn-primary">
+              <Plus className="h-4 w-4" /> Добавить специальность
+            </button>
+          </form>
+
+          <form onSubmit={handleCreateGroup} className="card space-y-4 p-6">
+            <h2 className="text-base font-semibold text-slate-900">Создать учебную группу (таблица Groups)</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="label-text">Название / код группы *</label>
+                <input
+                  required
+                  className="input-field"
+                  placeholder="ИСП-11"
+                  value={newGroup.name}
+                  onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label-text">Специальность (FK → Subjects) *</label>
+                <select
+                  required
+                  className="input-field"
+                  value={newGroup.subjectId}
+                  onChange={(e) => setNewGroup({ ...newGroup, subjectId: Number(e.target.value) })}
+                >
+                  {subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.code} — {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label-text">Год образования *</label>
+                <input
+                  type="number"
+                  required
+                  min={2000}
+                  max={2100}
+                  className="input-field"
+                  value={newGroup.admissionYear}
+                  onChange={(e) => setNewGroup({ ...newGroup, admissionYear: Number(e.target.value) })}
+                />
+              </div>
+              <div>
+                <label className="label-text">Курс *</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={6}
+                  className="input-field"
+                  value={newGroup.course}
+                  onChange={(e) => setNewGroup({ ...newGroup, course: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+            <button type="submit" className="btn-primary">
+              <Plus className="h-4 w-4" /> Создать группу
+            </button>
+          </form>
+
+          <div className="card overflow-x-auto p-6">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">Учебные группы</h3>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-2 pr-3">Группа</th>
+                  <th className="py-2 pr-3">Специальность</th>
+                  <th className="py-2 pr-3">Год набора</th>
+                  <th className="py-2 pr-3">Курс</th>
+                  <th className="py-2 pr-3">Зачислено</th>
+                  <th className="py-2 text-right">Управление</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {groups.map((g) => (
+                  <tr key={g.id}>
+                    <td className="py-2.5 pr-3 font-mono font-semibold text-indigo-700">{g.name}</td>
+                    <td className="py-2.5 pr-3">
+                      {g.subjectCode} — {g.subjectName}
+                    </td>
+                    <td className="py-2.5 pr-3">{g.admissionYear}</td>
+                    <td className="py-2.5 pr-3">{g.course} курс</td>
+                    <td className="py-2.5 pr-3 font-semibold">{g.studentsCount}</td>
+                    <td className="py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteGroup(g.id)}
+                        className="btn-danger py-1 text-xs"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {tab === 'orgs' && (
         <div className="space-y-6">
           <form onSubmit={handleCreateOrg} className="card space-y-4 p-6">
@@ -596,7 +775,14 @@ export function AdminDashboardPage() {
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td className="py-2.5 pr-3 font-medium text-slate-900">
-                      {u.fullName}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{u.fullName}</span>
+                        {u.isStudent && (
+                          <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                            Студент
+                          </span>
+                        )}
+                      </div>
                       {u.position && <div className="text-[11px] text-slate-500">{u.position}</div>}
                     </td>
                     <td className="py-2.5 pr-3 text-slate-600">{u.email}</td>

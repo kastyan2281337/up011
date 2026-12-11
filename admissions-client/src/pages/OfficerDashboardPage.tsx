@@ -1,22 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Award, ChevronLeft, ChevronRight, Eye, Search } from 'lucide-react';
-import { StatusBadge } from '../components/StatusBadge';
+import { Award, ChevronLeft, ChevronRight, Eye, GraduationCap, Search } from 'lucide-react';
+import { EnrollmentBadge, StatusBadge } from '../components/StatusBadge';
 import { apiClient } from '../lib/apiClient';
-import { EDU_BASIS_LABELS, STATUS_LABELS, formatDateTime } from '../lib/formatters';
+import { EDU_BASIS_LABELS, ENROLLMENT_STATUS_LABELS, STATUS_LABELS, formatDateTime } from '../lib/formatters';
 import { Link } from '../lib/router';
 import {
   AdminStats,
+  ApplicationEnrollmentItem,
   ApplicationListItem,
   ApplicationStatus,
   CompetitiveRankingItem,
+  EnrollmentStatus,
   PagedResult,
+  StudentGroup,
   StudyProgram,
 } from '../types/api';
 
 export function OfficerDashboardPage() {
-  const [tab, setTab] = useState<'applications' | 'ranking'>('applications');
+  const [tab, setTab] = useState<'applications' | 'enrollments' | 'ranking'>('applications');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [programs, setPrograms] = useState<StudyProgram[]>([]);
+  const [groups, setGroups] = useState<StudentGroup[]>([]);
+  const [enrollments, setEnrollments] = useState<ApplicationEnrollmentItem[]>([]);
+  const [enrollmentGroupChoice, setEnrollmentGroupChoice] = useState<Record<number, number>>({});
   const [paged, setPaged] = useState<PagedResult<ApplicationListItem> | null>(null);
   const [ranking, setRanking] = useState<CompetitiveRankingItem[]>([]);
 
@@ -53,9 +59,19 @@ export function OfficerDashboardPage() {
     }
   };
 
+  const loadEnrollments = async () => {
+    try {
+      const list = await apiClient.get<ApplicationEnrollmentItem[]>('/applications/enrollments');
+      setEnrollments(list);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка загрузки таблицы зачислений.');
+    }
+  };
+
   useEffect(() => {
     apiClient.get<AdminStats>('/admin/stats').then(setStats).catch(() => {});
     apiClient.get<StudyProgram[]>('/programs', { includeInactive: true }).then(setPrograms).catch(() => {});
+    apiClient.get<StudentGroup[]>('/groups').then(setGroups).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -63,6 +79,9 @@ export function OfficerDashboardPage() {
   }, [programId, status, sortBy, sortDir, page]);
 
   useEffect(() => {
+    if (tab === 'enrollments') {
+      void loadEnrollments();
+    }
     if (tab === 'ranking') {
       apiClient
         .get<CompetitiveRankingItem[]>('/applications/ranking', {
@@ -92,6 +111,15 @@ export function OfficerDashboardPage() {
             }`}
           >
             Все заявления
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('enrollments')}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+              tab === 'enrollments' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            Статусы и группы
           </button>
           <button
             type="button"
@@ -250,7 +278,14 @@ export function OfficerDashboardPage() {
                     {paged?.items.map((a) => (
                       <tr key={a.id} className="hover:bg-slate-50/70">
                         <td className="py-3 pr-3">
-                          <div className="font-semibold text-slate-900">{a.applicantFullName}</div>
+                          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900">
+                            <span>{a.applicantFullName}</span>
+                            {a.isStudent && (
+                              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                                Студент
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[11px] text-slate-500">
                             {a.applicantEmail} {a.snils ? `• ${a.snils}` : ''}
                           </div>
@@ -275,7 +310,12 @@ export function OfficerDashboardPage() {
                           </span>
                         </td>
                         <td className="py-3 pr-3">
-                          <StatusBadge status={a.status} />
+                          <div className="flex flex-col gap-1">
+                            <StatusBadge status={a.status} />
+                            {a.groupName && (
+                              <span className="text-[11px] font-medium text-indigo-700">Группа: {a.groupName}</span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 pr-3 font-medium text-slate-700">{a.documentsCount}</td>
                         <td className="py-3 text-right">
@@ -323,6 +363,123 @@ export function OfficerDashboardPage() {
               )}
             </>
           )}
+        </div>
+      ) : tab === 'enrollments' ? (
+        <div className="card p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <GraduationCap className="h-5 w-5 text-indigo-600" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Таблица статусов заявлений и зачисления (Подано / Принято / Отказ / Поступил)
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">
+              При переводе в статус «Поступил» абитуриент становится студентом и привязывается к группе
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-2 pr-3">Абитуриент</th>
+                  <th className="py-2 pr-3">Программа</th>
+                  <th className="py-2 pr-3">Статус</th>
+                  <th className="py-2 pr-3">Группа (Код группы)</th>
+                  <th className="py-2 text-right">Изменить решение</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {enrollments.map((e) => {
+                  const matchingGroups = groups.filter((g) => g.subjectId === e.subjectId);
+                  const chosenGroup =
+                    enrollmentGroupChoice[e.applicationId] ?? e.groupId ?? matchingGroups[0]?.id ?? '';
+                  return (
+                    <tr key={e.id}>
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold text-slate-900">{e.applicantFullName}</div>
+                        {e.isStudent && (
+                          <span className="inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                            IsStudent = true
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className="font-mono text-blue-700">{e.programCode}</span> {e.programName}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <EnrollmentBadge status={e.status} />
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <select
+                          className="input-field py-1 text-xs"
+                          value={chosenGroup}
+                          onChange={(ev) =>
+                            setEnrollmentGroupChoice((prev) => ({
+                              ...prev,
+                              [e.applicationId]: Number(ev.target.value),
+                            }))
+                          }
+                        >
+                          {matchingGroups.length === 0 ? (
+                            <option value="">Нет групп</option>
+                          ) : (
+                            matchingGroups.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.name} ({g.course} курс)
+                              </option>
+                            ))
+                          )}
+                        </select>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <div className="inline-flex flex-wrap justify-end gap-1">
+                          {(['Submitted', 'Accepted', 'Rejected', 'Enrolled'] as EnrollmentStatus[]).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={async () => {
+                                setError(null);
+                                try {
+                                  await apiClient.patch(`/applications/${e.applicationId}/enrollment`, {
+                                    status: st,
+                                    groupId: st === 'Enrolled' && chosenGroup ? Number(chosenGroup) : null,
+                                    comment:
+                                      st === 'Rejected'
+                                        ? 'Отказ по решению приёмной комиссии'
+                                        : st === 'Enrolled'
+                                          ? 'Зачислен в учебную группу'
+                                          : null,
+                                  });
+                                  await Promise.all([
+                                    loadEnrollments(),
+                                    loadApplications(),
+                                    apiClient.get<AdminStats>('/admin/stats').then(setStats),
+                                  ]);
+                                } catch (err) {
+                                  setError(err instanceof Error ? err.message : 'Ошибка обновления статуса.');
+                                }
+                              }}
+                              className={`rounded border px-2 py-1 text-[11px] font-medium ${
+                                e.status === st
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              {ENROLLMENT_STATUS_LABELS[st]}
+                            </button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {enrollments.length === 0 && (
+              <p className="py-8 text-center text-sm text-slate-500">Записей о поданных заявлениях пока нет.</p>
+            )}
+          </div>
         </div>
       ) : (
         <div className="card p-6 space-y-4">

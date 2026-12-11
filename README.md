@@ -33,10 +33,10 @@
 ## 2. Архитектура и стек технологий
 
 ### Backend (.NET 8 / Clean Architecture)
-- **Admissions.Domain** — сущности (`User`, `Applicant`, `Employee`, `EducationalOrganization`, `StudyProgram`, `Application`, `Document`, `RecognizedData`, `ApplicationHistory`, `SystemSetting`) и перечисления.
-- **Admissions.Application** — DTO с DataAnnotations для Swagger, интерфейсы, общие мапперы, `ApiException`, `PagedResult<T>`.
-- **Admissions.Infrastructure** — `AdmissionsDbContext` (EF Core 8 + **Pomelo.EntityFrameworkCore.MySql 8.0**), конфигурации Fluent API (`int AUTO_INCREMENT` начиная с `1`), миграции EF Core для MySQL, `DbSeeder`, хранение паролей (`PlainTextPasswordHasher`), JWT, `LocalFileStorageService`, OCR (`TesseractOcrService`, `PdfTextExtractor`, `RussianDocumentFieldExtractor`, опциональный `OpenAiStructuringService`).
-- **Admissions.Api** — ASP.NET Core 8 Web API, 8 REST-контроллеров (31 эндпоинт, 43 DTO-схемы), **Swagger UI** (`/swagger`) с XML-комментариями и JWT Bearer-авторизацией, а также встроенная раздача собранного фронтенда из `wwwroot`.
+- **Admissions.Domain** — сущности (`User`, `TwoFactorCode`, `Applicant`, `ApplicantDocumentsData`, `Employee`, `EducationalOrganization`, `Subject`, `StudentGroup`, `StudyProgram`, справочники 3НФ `EducationLevelLookup` / `StudyBase` / `EducationFormLookup` / `EducationBasisLookup`, `Application`, `ApplicationEnrollment`, `Document`, `RecognizedData`, `ApplicationHistory`, `SystemSetting`) и перечисления.
+- **Admissions.Application** — DTO с DataAnnotations для Swagger, интерфейсы (`IPasswordHasher`, `IEmailSender`, `IJwtTokenGenerator`, `IOcrService`), общие мапперы, `ApiException`, `PagedResult<T>`.
+- **Admissions.Infrastructure** — `AdmissionsDbContext` (EF Core 8 + **Pomelo.EntityFrameworkCore.MySql 8.0**, схема приведена к 3НФ), миграции EF Core для MySQL, `DbSeeder`, хэширование паролей (`Pbkdf2PasswordHasher`), 2FA-письма (`SmtpEmailSender`), JWT, `LocalFileStorageService`, OCR (`TesseractOcrService`, `ocr_runner.py` с EasyOCR/RapidOCR, `PdfTextExtractor`, `RussianDocumentFieldExtractor`, опциональный `OpenAiStructuringService`).
+- **Admissions.Api** — ASP.NET Core 8 Web API, 10 REST-контроллеров (`Auth`, `Applicants`, `Organizations`, `Subjects`, `Groups`, `Programs`, `Applications`, `Documents`, `Ocr`, `Admin`), **Swagger UI** (`/swagger`) с XML-комментариями и JWT Bearer-авторизацией, а также встроенная раздача собранного фронтенда из `wwwroot`.
 - **Admissions.Tests** — модульные и интеграционные тесты (`MSTest`) с реальной БД MySQL.
 
 ### Frontend (`admissions-client`)
@@ -127,19 +127,24 @@ docker compose up --build
 
 ## 6. REST API и Swagger UI
 
-Все 31 метод и 43 схемы DTO доступны по адресу `http://localhost:5080/swagger`:
-- `/api/auth` (`register`, `login`, `logout`, `me`)
+Все методы и DTO-схемы доступны по адресу `http://localhost:5080/swagger`:
+- `/api/auth` (`register`, `login`, `verify-2fa`, `resend-2fa`, `logout`, `me`)
 - `/api/applicants` (`profile`, `dashboard`)
 - `/api/organizations` (`GET`, `POST`, `PUT`, `DELETE`)
+- `/api/subjects` (`GET`, `POST`, `PUT`, `DELETE`)
+- `/api/groups` (`GET`, `POST`, `PUT`, `DELETE`)
 - `/api/programs` (`GET` с фильтрами, `POST`, `PUT`, `DELETE`)
-- `/api/applications` (`my`, `POST`, `PUT`, `submit`, `DELETE`, поиск/фильтры/пагинация для комиссии, `status`, `ranking`)
+- `/api/applications` (`my`, `enrollments`, `POST`, `PUT`, `submit`, `DELETE`, поиск/фильтры/пагинация для комиссии, `status`, `enrollment`, `ranking`)
 - `/api/documents` (`my-library`, `upload`, `attach-existing`, `file`, `DELETE`, `verify`)
 - `/api/ocr` (`health`, `recognize`, `GET`, `confirm`)
 - `/api/admin` (`stats`, `users`, `employees`, `settings`)
 
 ---
 
-## 7. Подключение OpenAI API (опционально)
+## 7. Локальный ИИ (LM Studio) и OpenAI API
+
+- Подробный гайд по запуску **LM Studio** с локальной Vision/OCR-моделью (`Qwen2.5-VL`, перенос моделей на диск `D:`, локальный сервер `:1234`, промпты): **[LM_STUDIO_OCR_GUIDE.md](LM_STUDIO_OCR_GUIDE.md)**.
+- Настройка 2FA-почты: в `.env` задайте `Smtp__Enabled=true`, `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password` (при `Smtp__Enabled=false` код выводится в Dev-подсказке и логах сервера).
 
 По умолчанию внешний AI отключён. Для включения:
 ```env

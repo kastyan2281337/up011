@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { apiClient, getStoredToken, setStoredToken } from '../lib/apiClient';
-import { AuthResponse, UserSummary } from '../types/api';
+import { AuthResponse, LoginChallenge, UserSummary } from '../types/api';
 
 interface RegisterPayload {
   email: string;
@@ -14,7 +14,9 @@ interface RegisterPayload {
 interface AuthContextValue {
   user: UserSummary | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<UserSummary>;
+  login: (email: string, password: string) => Promise<LoginChallenge>;
+  verifyTwoFactor: (challengeToken: string, code: string) => Promise<UserSummary>;
+  resendTwoFactor: (challengeToken: string) => Promise<LoginChallenge>;
   register: (payload: RegisterPayload) => Promise<UserSummary>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
@@ -49,10 +51,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const res = await apiClient.post<AuthResponse>('/auth/login', { email, password });
+    return await apiClient.post<LoginChallenge>('/auth/login', { email, password });
+  };
+
+  const verifyTwoFactor = async (challengeToken: string, code: string) => {
+    const res = await apiClient.post<AuthResponse>('/auth/verify-2fa', { challengeToken, code });
     setStoredToken(res.token);
     setUser(res.user);
     return res.user;
+  };
+
+  const resendTwoFactor = async (challengeToken: string) => {
+    return await apiClient.post<LoginChallenge>('/auth/resend-2fa', { challengeToken });
   };
 
   const register = async (payload: RegisterPayload) => {
@@ -76,7 +86,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshMe }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, verifyTwoFactor, resendTwoFactor, register, logout, refreshMe }}
+    >
       {children}
     </AuthContext.Provider>
   );
