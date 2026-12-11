@@ -40,72 +40,80 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Регистрация нового абитуриента в системе (пароль хэшируется через PBKDF2).
+    /// Шаг 1 регистрации (2FA): создание учётной записи и отправка 6-значного кода подтверждения на email.
     /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(LoginChallengeDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<AuthResponseDto>> Register([FromBody] RegisterRequestDto request, CancellationToken ct)
+    public async Task<ActionResult<LoginChallengeDto>> Register([FromBody] RegisterRequestDto request, CancellationToken ct)
     {
         var email = request.Email.Trim().ToLowerInvariant();
-        if (await _db.Users.AnyAsync(u => u.Email == email, ct))
-            throw new ApiException(409, "Пользователь с таким email уже зарегистрирован.", "email_exists");
+        var existingUser = await _db.Users
+            .Include(u => u.Applicant)
+            .FirstOrDefaultAsync(u => u.Email == email, ct);
 
-        var user = new User
+        User user;
+        if (existingUser != null)
         {
-            Email = email,
-            PasswordHash = _hasher.Hash(request.Password),
-            Role = UserRole.Applicant,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow
-        };
+            if (existingUser.EmailConfirmed)
+                throw new ApiException(409, "Пользователь с таким email уже зарегистрирован.", "email_exists");
 
-        _db.Users.Add(user);
-        await _db.SaveChangesAsync(ct);
-
-        var applicant = new Applicant
-        {
-            UserId = user.Id,
-            LastName = request.LastName.Trim(),
-            FirstName = request.FirstName.Trim(),
-            MiddleName = string.IsNullOrWhiteSpace(request.MiddleName) ? null : request.MiddleName.Trim(),
-            Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
-            IsStudent = false,
-            UpdatedAt = DateTime.UtcNow
-        };
-
-        _db.Applicants.Add(applicant);
-        await _db.SaveChangesAsync(ct);
-
-        _db.ApplicantDocumentsData.Add(new ApplicantDocumentsData
-        {
-            ApplicantId = applicant.Id,
-            UpdatedAt = DateTime.UtcNow
-        });
-        await _db.SaveChangesAsync(ct);
-
-        var displayName = DomainMappers.FormatFullName(applicant.LastName, applicant.FirstName, applicant.MiddleName, user.Email);
-        var (token, expiresAt) = _jwt.GenerateToken(user, displayName);
-
-        return StatusCode(StatusCodes.Status201Created, new AuthResponseDto
-        {
-            Token = token,
-            ExpiresAt = expiresAt,
-            User = new UserSummaryDto
+            // Unconfirmed pending registration: update details and resend 2FA code
+            existingUser.PasswordHash = _hasher.Hash(request.Password);
+            if (existingUser.Applicant != null)
             {
-                Id = user.Id,
-                Email = user.Email,
-                Role = user.Role,
-                RoleName = user.Role.ToString(),
-                IsActive = user.IsActive,
-                CreatedAt = user.CreatedAt,
-                DisplayName = displayName,
-                ApplicantId = applicant.Id,
-                IsStudent = applicant.IsStudent
+                existingUser.Applicant.LastName = request.LastName.Trim();
+                existingUser.Applicant.FirstName = request.FirstName.Trim();
+                existingUser.Applicant.MiddleName = string.IsNullOrWhiteSpace(request.MiddleName) ? null : request.MiddleName.Trim();
+                existingUser.Applicant.Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+                existingUser.Applicant.UpdatedAt = DateTime.UtcNow;
             }
-        });
+            user = existingUser;
+            await _db.SaveChangesAsync(ct);
+        }
+        else
+        {
+            user = new User
+            {
+                Email = email,
+                PasswordHash = _hasher.Hash(request.Password),
+                Role = UserRole.Applicant,
+                IsActive = true,
+                EmailConfirmed = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.Users.Add(user);
+            await _db.SaveChangesAsync(ct);
+
+            var applicant = new Applicant
+            {
+                UserId = user.Id,
+                LastName = request.LastName.Trim(),
+                FirstName = request.FirstName.Trim(),
+                MiddleName = string.IsNullOrWhiteSpace(request.MiddleName) ? null : request.MiddleName.Trim(),
+                Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
+                IsStudent = false,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            _db.Applicants.Add(applicant);
+            await _db.SaveChangesAsync(ct);
+
+            _db.ApplicantDocumentsData.Add(new ApplicantDocumentsData
+            {
+                ApplicantId = applicant.Id,
+                UpdatedAt = DateTime.UtcNow
+            });
+            await _db.SaveChangesAsync(ct);
+
+            user.Applicant = applicant;
+        }
+
+        var challenge = await CreateAndSendTwoFactorCodeAsync(user, ct);
+        return StatusCode(StatusCodes.Status201Created, challenge);
     }
 
     /// <summary>
@@ -174,6 +182,7 @@ public class AuthController : ControllerBase
             throw new ApiException(403, "Учётная запись деактивирована администратором.", "account_disabled");
 
         record.IsUsed = true;
+        record.User.EmailConfirmed = true;
         await _db.SaveChangesAsync(ct);
 
         var displayName = ResolveDisplayName(record.User);
