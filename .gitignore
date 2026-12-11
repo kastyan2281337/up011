@@ -1,34 +1,10 @@
-# Environment & secrets
-.env
-*.env.local
-appsettings.Local.json
-
-# .NET build artifacts
-bin/
-obj/
-*.user
-*.suo
-*.DotSettings.user
-TestResults/
-publish/
-
-# Uploads & runtime data
-uploads/
-Admissions.Api/uploads/
-Admissions.Api/logs/
-*.log
-.pgdata/
+# Крупные внешние пакеты (превышают лимит GitHub 100 МБ на файл)
 .ocr-env/
-
-# Frontend
+node_modules/
 admissions-client/node_modules/
-admissions-client/dist/
-admissions-client/.vite/
-*.tsbuildinfo
 
-# IDE & OS
+# Блокируемые открытой Visual Studio системные индексы и кэш IDE
 .vs/
-.vscode/
-.idea/
-Thumbs.db
-.DS_Store
+
+# Локальные секреты и пароли (в .env прописан пароль приложения Gmail для SMTP)
+.env
