@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Admissions.Infrastructure")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+20b1195d739f29e73c07abb489d61ebc983d9036")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+df6cdda2639674c6375eaa6d79c8bd9bf868b817")]
 [assembly: System.Reflection.AssemblyProductAttribute("Admissions.Infrastructure")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Admissions.Infrastructure")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
