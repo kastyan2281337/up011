@@ -4,9 +4,19 @@
         <name>Admissions.Application</name>
     </assembly>
     <members>
+        <member name="T:Admissions.Application.Common.ApiErrorResponse">
+            <summary>
+            Единая модель ответа при ошибках (400, 401, 403, 404, 409, 500) для Swagger UI и клиентов API.
+            </summary>
+        </member>
         <member name="P:Admissions.Application.DTOs.Auth.LoginChallengeDto.DevCodeHint">
             <summary>
             Заполняется только в Dev-режиме при отключённом SMTP для удобной проверки входа.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Auth.CreateRoleTokenRequestDto.TargetRole">
+            <summary>
+            Назначаемая роль при использовании токена (Officer или Admin).
             </summary>
         </member>
         <member name="P:Admissions.Application.DTOs.Catalog.UpsertProgramRequestDto.SubjectId">

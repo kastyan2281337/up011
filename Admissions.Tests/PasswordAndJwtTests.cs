@@ -33,8 +33,7 @@ public class PasswordAndJwtTests
             {
                 ["Jwt:Key"] = "TestSecretKey_For_UnitTests_AtLeast32Chars!",
                 ["Jwt:Issuer"] = "Admissions.Api",
-                ["Jwt:Audience"] = "Admissions.Client",
-                ["Jwt:ExpirationMinutes"] = "60"
+                ["Jwt:Audience"] = "Admissions.Client"
             })
             .Build();
 
@@ -48,7 +47,7 @@ public class PasswordAndJwtTests
 
         var (token, expiresAt) = generator.GenerateToken(user, "Петров А.С.");
         Assert.IsFalse(string.IsNullOrWhiteSpace(token));
-        Assert.IsTrue(expiresAt > DateTime.UtcNow);
+        Assert.IsTrue(expiresAt > DateTime.UtcNow.AddHours(23));
 
         var parsed = new JwtSecurityTokenHandler().ReadJwtToken(token);
         Assert.AreEqual("2", parsed.Claims.First(c => c.Type == ClaimTypes.NameIdentifier).Value);

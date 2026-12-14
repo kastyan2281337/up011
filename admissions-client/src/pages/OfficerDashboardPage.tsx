@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Award, ChevronLeft, ChevronRight, Eye, GraduationCap, Search } from 'lucide-react';
+import { Award, Building, ChevronLeft, ChevronRight, Eye, GraduationCap, Search } from 'lucide-react';
 import { EnrollmentBadge, StatusBadge } from '../components/StatusBadge';
 import { apiClient } from '../lib/apiClient';
-import { EDU_BASIS_LABELS, ENROLLMENT_STATUS_LABELS, STATUS_LABELS, formatDateTime } from '../lib/formatters';
+import {
+  DORMITORY_STATUS_COLORS,
+  DORMITORY_STATUS_LABELS,
+  EDU_BASIS_LABELS,
+  ENROLLMENT_STATUS_LABELS,
+  STATUS_LABELS,
+  formatDateTime,
+} from '../lib/formatters';
 import { Link } from '../lib/router';
 import {
   AdminStats,
@@ -10,18 +17,23 @@ import {
   ApplicationListItem,
   ApplicationStatus,
   CompetitiveRankingItem,
+  DormitoryRequestItem,
   EnrollmentStatus,
   PagedResult,
   StudentGroup,
+  StudentListItem,
   StudyProgram,
 } from '../types/api';
 
 export function OfficerDashboardPage() {
-  const [tab, setTab] = useState<'applications' | 'enrollments' | 'ranking'>('applications');
+  const [tab, setTab] = useState<'applications' | 'enrollments' | 'dormitory' | 'ranking'>('applications');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [programs, setPrograms] = useState<StudyProgram[]>([]);
   const [groups, setGroups] = useState<StudentGroup[]>([]);
   const [enrollments, setEnrollments] = useState<ApplicationEnrollmentItem[]>([]);
+  const [dormRequests, setDormRequests] = useState<DormitoryRequestItem[]>([]);
+  const [students, setStudents] = useState<StudentListItem[]>([]);
+  const [dormOnlyFilter, setDormOnlyFilter] = useState(false);
   const [enrollmentGroupChoice, setEnrollmentGroupChoice] = useState<Record<number, number>>({});
   const [paged, setPaged] = useState<PagedResult<ApplicationListItem> | null>(null);
   const [ranking, setRanking] = useState<CompetitiveRankingItem[]>([]);
@@ -68,6 +80,19 @@ export function OfficerDashboardPage() {
     }
   };
 
+  const loadDormitoryData = async (dormOnly = dormOnlyFilter) => {
+    try {
+      const [reqs, studs] = await Promise.all([
+        apiClient.get<DormitoryRequestItem[]>('/dormitory/requests'),
+        apiClient.get<StudentListItem[]>(dormOnly ? '/students/dormitory' : '/students'),
+      ]);
+      setDormRequests(reqs);
+      setStudents(studs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка загрузки данных по общежитию и студентам.');
+    }
+  };
+
   useEffect(() => {
     apiClient.get<AdminStats>('/admin/stats').then(setStats).catch(() => {});
     apiClient.get<StudyProgram[]>('/programs', { includeInactive: true }).then(setPrograms).catch(() => {});
@@ -81,6 +106,9 @@ export function OfficerDashboardPage() {
   useEffect(() => {
     if (tab === 'enrollments') {
       void loadEnrollments();
+    }
+    if (tab === 'dormitory') {
+      void loadDormitoryData(dormOnlyFilter);
     }
     if (tab === 'ranking') {
       apiClient
@@ -120,6 +148,15 @@ export function OfficerDashboardPage() {
             }`}
           >
             Статусы и группы
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('dormitory')}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+              tab === 'dormitory' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            Общежитие и студенты
           </button>
           <button
             type="button"
@@ -479,6 +516,169 @@ export function OfficerDashboardPage() {
             {enrollments.length === 0 && (
               <p className="py-8 text-center text-sm text-slate-500">Записей о поданных заявлениях пока нет.</p>
             )}
+          </div>
+        </div>
+      ) : tab === 'dormitory' ? (
+        <div className="space-y-6">
+          <div className="card p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Building className="h-5 w-5 text-blue-600" />
+              <h2 className="text-base font-semibold text-slate-900">Заявки на получение места в общежитии</h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 pr-3">Студент / абитуриент</th>
+                    <th className="py-2 pr-3">Размещение / Комментарий</th>
+                    <th className="py-2 pr-3">Статус</th>
+                    <th className="py-2 text-right">Решение</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {dormRequests.map((r) => (
+                    <tr key={r.id}>
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold text-slate-900">{r.applicantFullName}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {r.isStudent ? `Студент (${r.groupName ?? 'без группы'})` : 'Абитуриент (не зачислен)'} •{' '}
+                          {r.livesInDormitory ? 'Проживает' : 'Не заселён'}
+                        </div>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <div className="font-medium text-slate-900">
+                          {r.preferredRoomType} {r.hasBenefit ? '• Льгота' : ''}
+                        </div>
+                        {r.comment && <div className="text-[11px] text-slate-500">{r.comment}</div>}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${DORMITORY_STATUS_COLORS[r.status]}`}>
+                          {DORMITORY_STATUS_LABELS[r.status]}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <div className="inline-flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setError(null);
+                              try {
+                                await apiClient.patch(`/dormitory/requests/${r.id}/status`, {
+                                  status: 'Approved',
+                                  setLivesInDormitory: true,
+                                  reviewComment: r.isStudent
+                                    ? 'Одобрено: место в общежитии предоставлено.'
+                                    : 'Одобрено предварительно (заселение после зачисления в студенты).',
+                                });
+                                await loadDormitoryData();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : 'Ошибка одобрения заявки.');
+                              }
+                            }}
+                            className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-700"
+                          >
+                            Одобрить
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setError(null);
+                              try {
+                                await apiClient.patch(`/dormitory/requests/${r.id}/status`, {
+                                  status: 'Rejected',
+                                  setLivesInDormitory: false,
+                                  reviewComment: 'Отклонено сотрудником приёмной комиссии.',
+                                });
+                                await loadDormitoryData();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : 'Ошибка отклонения заявки.');
+                              }
+                            }}
+                            className="btn-danger py-1 text-[11px]"
+                          >
+                            Отклонить
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {dormRequests.length === 0 && (
+                <p className="py-6 text-center text-sm text-slate-500">Заявок на общежитие пока нет.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="card p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-slate-900">
+                Реестр студентов ({students.length})
+              </h2>
+              <label className="flex items-center gap-2 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={dormOnlyFilter}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setDormOnlyFilter(checked);
+                    void loadDormitoryData(checked);
+                  }}
+                />
+                Только проживающие в общежитии
+              </label>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 pr-3">ID</th>
+                    <th className="py-2 pr-3">ФИО студента</th>
+                    <th className="py-2 pr-3">Группа</th>
+                    <th className="py-2 pr-3">Общежитие</th>
+                    <th className="py-2 text-right">Управление</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {students.map((s) => (
+                    <tr key={s.id}>
+                      <td className="py-2.5 pr-3 font-mono">{s.id}</td>
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold text-slate-900">{s.fullName}</div>
+                        <div className="text-[11px] text-slate-500">{s.email}</div>
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium text-indigo-700">{s.groupName ?? '—'}</td>
+                      <td className="py-2.5 pr-3">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                            s.livesInDormitory ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {s.livesInDormitory ? 'Проживает' : 'Нет'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await apiClient.patch(`/students/${s.id}/dormitory`, {
+                              livesInDormitory: !s.livesInDormitory,
+                            });
+                            await loadDormitoryData();
+                          }}
+                          className="btn-secondary py-1 text-[11px]"
+                        >
+                          {s.livesInDormitory ? 'Выселить' : 'Заселить'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {students.length === 0 && (
+                <p className="py-6 text-center text-sm text-slate-500">Студенты не найдены.</p>
+              )}
+            </div>
           </div>
         </div>
       ) : (

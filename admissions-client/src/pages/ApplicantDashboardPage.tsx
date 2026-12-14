@@ -55,11 +55,19 @@ export function ApplicantDashboardPage() {
                 Статус: Студент {dashboard.enrolledGroupName ? `• Группа ${dashboard.enrolledGroupName}` : ''}
               </span>
             )}
+            {dashboard.livesInDormitory && (
+              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                Проживает в общежитии
+              </span>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to="/applicant/profile" className="btn-secondary">
             Заполнить анкету
+          </Link>
+          <Link to="/applicant/dormitory" className="btn-secondary">
+            Общежитие
           </Link>
           <Link to="/programs" className="btn-primary">
             Выбрать специальность

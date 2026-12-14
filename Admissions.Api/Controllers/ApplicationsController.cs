@@ -628,10 +628,16 @@ public class ApplicationsController : ControllerBase
         var isEnrolledAnywhere = await _db.ApplicationEnrollments
             .AnyAsync(e => e.ApplicantId == applicantId && e.Status == EnrollmentStatus.Enrolled, ct);
 
-        var applicant = await _db.Applicants.FirstOrDefaultAsync(a => a.Id == applicantId, ct);
+        var applicant = await _db.Applicants
+            .Include(a => a.DormitoryRequests)
+            .FirstOrDefaultAsync(a => a.Id == applicantId, ct);
         if (applicant != null && applicant.IsStudent != isEnrolledAnywhere)
         {
             applicant.IsStudent = isEnrolledAnywhere;
+            if (!isEnrolledAnywhere)
+                applicant.LivesInDormitory = false;
+            else if (applicant.DormitoryRequests.Any(r => r.Status == DormitoryRequestStatus.Approved))
+                applicant.LivesInDormitory = true;
             applicant.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
         }

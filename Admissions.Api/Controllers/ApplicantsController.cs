@@ -123,6 +123,7 @@ public class ApplicantsController : ControllerBase
         {
             GreetingName = DomainMappers.FormatFullName(applicant.LastName, applicant.FirstName, applicant.MiddleName, applicant.User.Email),
             IsStudent = applicant.IsStudent,
+            LivesInDormitory = applicant.LivesInDormitory,
             EnrolledGroupName = enrolledGroupName,
             ProfileCompletenessPercent = DomainMappers.CalculateProfileCompleteness(applicant),
             HasSnils = !string.IsNullOrWhiteSpace(applicant.DocumentsData?.Snils),

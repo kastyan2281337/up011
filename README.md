@@ -125,10 +125,14 @@ docker compose up --build
 
 ---
 
-## 6. REST API и Swagger UI
+## 6. REST API, Общежитие и Swagger UI
 
-Все методы и DTO-схемы доступны по адресу `http://localhost:5080/swagger`:
-- `/api/auth` (`register`, `login`, `verify-2fa`, `resend-2fa`, `logout`, `me`)
+Подробное описание эндпоинтов, DTO-схем, кодов ошибок `ApiErrorResponse` (`400/401/403/404/409/500`), суточных токенов ролей и структуры БД: **[docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)**.
+
+Все методы и DTO-схемы доступны в Swagger UI по адресу `http://localhost:5080/swagger`:
+- `/api/auth` (`register` с 2FA-кодом, `verify-2fa`, `resend-2fa`, `login` и `token` без 2FA на 24 часа, `admin/role-tokens`, `apply-role-token`, `logout`, `me`)
+- `/api/students` (`verify-dormitory`, `GET /api/students`, `GET /api/students/dormitory`, `GET /api/students/{id}/group`, `PATCH /api/students/{id}/dormitory`)
+- `/api/dormitory` (`my`, `requests`, `PATCH requests/{id}/status`)
 - `/api/applicants` (`profile`, `dashboard`)
 - `/api/organizations` (`GET`, `POST`, `PUT`, `DELETE`)
 - `/api/subjects` (`GET`, `POST`, `PUT`, `DELETE`)
@@ -144,7 +148,7 @@ docker compose up --build
 ## 7. Локальный ИИ (LM Studio) и OpenAI API
 
 - Подробный гайд по запуску **LM Studio** с локальной Vision/OCR-моделью (`Qwen2.5-VL`, перенос моделей на диск `D:`, локальный сервер `:1234`, промпты): **[LM_STUDIO_OCR_GUIDE.md](LM_STUDIO_OCR_GUIDE.md)**.
-- Настройка 2FA-почты: в `.env` задайте `Smtp__Enabled=true`, `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password` (при `Smtp__Enabled=false` код выводится в Dev-подсказке и логах сервера).
+- Настройка 2FA-почты (**требуется только при регистрации**, вход без повторного кода): в `.env` задайте `Smtp__Enabled=true`, `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password` (при `Smtp__Enabled=false` код выводится в Dev-подсказке и логах сервера).
 
 По умолчанию внешний AI отключён. Для включения:
 ```env

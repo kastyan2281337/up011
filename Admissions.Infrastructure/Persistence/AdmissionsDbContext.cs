@@ -12,8 +12,10 @@ public class AdmissionsDbContext : DbContext, IAdmissionsDbContext
 
     public DbSet<User> Users => Set<User>();
     public DbSet<TwoFactorCode> TwoFactorCodes => Set<TwoFactorCode>();
+    public DbSet<RoleToken> RoleTokens => Set<RoleToken>();
     public DbSet<Applicant> Applicants => Set<Applicant>();
     public DbSet<ApplicantDocumentsData> ApplicantDocumentsData => Set<ApplicantDocumentsData>();
+    public DbSet<DormitoryRequest> DormitoryRequests => Set<DormitoryRequest>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<EducationalOrganization> EducationalOrganizations => Set<EducationalOrganization>();
     public DbSet<Subject> Subjects => Set<Subject>();

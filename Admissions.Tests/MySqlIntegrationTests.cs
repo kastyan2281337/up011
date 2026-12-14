@@ -83,9 +83,31 @@ public class MySqlIntegrationTests
                 UserId = testUser.Id,
                 LastName = "Интеграционный",
                 FirstName = "Тест",
-                IsStudent = true
+                IsStudent = true,
+                LivesInDormitory = true
             };
             db.Applicants.Add(testApplicant);
+            await db.SaveChangesAsync();
+
+            db.DormitoryRequests.Add(new DormitoryRequest
+            {
+                ApplicantId = testApplicant.Id,
+                PreferredRoomType = "Стандарт (2-3 места)",
+                HasBenefit = true,
+                Status = DormitoryRequestStatus.Approved
+            });
+
+            var roleToken = new RoleToken
+            {
+                Token = $"RT-TEST-{Guid.NewGuid():N}",
+                TargetRole = UserRole.Officer,
+                IssuedByUserId = admin.Id,
+                ExpiresAt = DateTime.UtcNow.AddHours(24),
+                IsUsed = true,
+                UsedByUserId = testUser.Id,
+                UsedAt = DateTime.UtcNow
+            };
+            db.RoleTokens.Add(roleToken);
             await db.SaveChangesAsync();
 
             var testDocsData = new ApplicantDocumentsData
@@ -165,6 +187,7 @@ public class MySqlIntegrationTests
             var loaded = await db.Applications
                 .AsNoTracking()
                 .Include(a => a.Applicant).ThenInclude(ap => ap.DocumentsData).ThenInclude(d => d!.StudyBase)
+                .Include(a => a.Applicant).ThenInclude(ap => ap.DormitoryRequests)
                 .Include(a => a.Program).ThenInclude(p => p.Organization)
                 .Include(a => a.Program).ThenInclude(p => p.Subject)
                 .Include(a => a.Enrollment).ThenInclude(e => e!.Group)
@@ -175,6 +198,8 @@ public class MySqlIntegrationTests
             Assert.IsNotNull(loaded);
             Assert.IsTrue(loaded.Id > 0);
             Assert.IsTrue(loaded.Applicant.IsStudent);
+            Assert.IsTrue(loaded.Applicant.LivesInDormitory);
+            Assert.AreEqual(1, loaded.Applicant.DormitoryRequests.Count);
             Assert.AreEqual("Интеграционный", loaded.Applicant.LastName);
             Assert.IsNotNull(loaded.Applicant.DocumentsData);
             Assert.AreEqual(4.90m, loaded.Applicant.DocumentsData.AverageCertificateScore);
@@ -196,6 +221,8 @@ public class MySqlIntegrationTests
             }
             if (testUser.Id > 0)
             {
+                var rts = await db.RoleTokens.Where(rt => rt.UsedByUserId == testUser.Id).ToListAsync();
+                db.RoleTokens.RemoveRange(rts);
                 var u = await db.Users.FirstOrDefaultAsync(x => x.Id == testUser.Id);
                 if (u != null) db.Users.Remove(u);
             }

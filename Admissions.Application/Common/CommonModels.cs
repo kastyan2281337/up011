@@ -12,6 +12,17 @@ public class ApiException : Exception
     }
 }
 
+/// <summary>
+/// Единая модель ответа при ошибках (400, 401, 403, 404, 409, 500) для Swagger UI и клиентов API.
+/// </summary>
+public class ApiErrorResponse
+{
+    public int StatusCode { get; set; }
+    public string ErrorCode { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public Dictionary<string, string[]>? Errors { get; set; }
+}
+
 public class PagedResult<T>
 {
     public IReadOnlyList<T> Items { get; init; } = Array.Empty<T>();

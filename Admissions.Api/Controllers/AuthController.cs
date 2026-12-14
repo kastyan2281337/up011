@@ -45,8 +45,8 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(LoginChallengeDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<LoginChallengeDto>> Register([FromBody] RegisterRequestDto request, CancellationToken ct)
     {
         var email = request.Email.Trim().ToLowerInvariant();
@@ -60,7 +60,6 @@ public class AuthController : ControllerBase
             if (existingUser.EmailConfirmed)
                 throw new ApiException(409, "Пользователь с таким email уже зарегистрирован.", "email_exists");
 
-            // Unconfirmed pending registration: update details and resend 2FA code
             existingUser.PasswordHash = _hasher.Hash(request.Password);
             if (existingUser.Applicant != null)
             {
@@ -96,6 +95,7 @@ public class AuthController : ControllerBase
                 MiddleName = string.IsNullOrWhiteSpace(request.MiddleName) ? null : request.MiddleName.Trim(),
                 Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
                 IsStudent = false,
+                LivesInDormitory = false,
                 UpdatedAt = DateTime.UtcNow
             };
 
@@ -117,14 +117,15 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Шаг 1 входа (2FA): проверка пароля и отправка 6-значного кода подтверждения на почту пользователя.
+    /// Вход в систему по email и паролю без повторной отправки кода 2FA (сразу выдаёт JWT на 24 часа).
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(LoginChallengeDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<LoginChallengeDto>> Login([FromBody] LoginRequestDto request, CancellationToken ct)
+    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AuthResponseDto>> Login([FromBody] LoginRequestDto request, CancellationToken ct)
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var user = await _db.Users
@@ -138,18 +139,41 @@ public class AuthController : ControllerBase
         if (!user.IsActive)
             throw new ApiException(403, "Учётная запись деактивирована администратором.", "account_disabled");
 
-        var challenge = await CreateAndSendTwoFactorCodeAsync(user, ct);
-        return Ok(challenge);
+        if (!user.EmailConfirmed)
+            throw new ApiException(403, "Email не подтверждён. Завершите подтверждение кодом из письма при регистрации.", "email_not_confirmed");
+
+        var displayName = ResolveDisplayName(user);
+        var (token, expiresAt) = _jwt.GenerateToken(user, displayName);
+
+        return Ok(new AuthResponseDto
+        {
+            Token = token,
+            ExpiresAt = expiresAt,
+            User = BuildUserSummary(user, displayName)
+        });
     }
 
     /// <summary>
-    /// Шаг 2 входа (2FA): проверка 6-значного кода из письма и выдача JWT-токена.
+    /// Упрощённая выдача суточного (24 часа) JWT-токена для админки, Swagger и интеграций (без 2FA).
+    /// </summary>
+    [HttpPost("token")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    public Task<ActionResult<AuthResponseDto>> IssueToken([FromBody] LoginRequestDto request, CancellationToken ct) =>
+        Login(request, ct);
+
+    /// <summary>
+    /// Шаг 2 регистрации: проверка 6-значного кода подтверждения почты и выдача JWT-токена на 24 часа.
     /// </summary>
     [HttpPost("verify-2fa")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<AuthResponseDto>> VerifyTwoFactor(
         [FromBody] VerifyTwoFactorRequestDto request,
         CancellationToken ct)
@@ -159,7 +183,7 @@ public class AuthController : ControllerBase
             .Include(t => t.User).ThenInclude(u => u.Applicant)
             .Include(t => t.User).ThenInclude(u => u.Employee)
             .FirstOrDefaultAsync(t => t.ChallengeToken == token, ct)
-            ?? throw new ApiException(401, "Сессия 2FA не найдена или устарела. Войдите заново.", "invalid_2fa_challenge");
+            ?? throw new ApiException(401, "Сессия подтверждения не найдена или устарела. Пройдите регистрацию заново.", "invalid_2fa_challenge");
 
         if (record.IsUsed)
             throw new ApiException(401, "Этот код уже был использован. Запросите новый код.", "code_already_used");
@@ -197,12 +221,12 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Повторная отправка 6-значного кода подтверждения 2FA на email пользователя.
+    /// Повторная отправка 6-значного кода подтверждения при регистрации.
     /// </summary>
     [HttpPost("resend-2fa")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(LoginChallengeDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<LoginChallengeDto>> ResendTwoFactor(
         [FromBody] ResendTwoFactorRequestDto request,
         CancellationToken ct)
@@ -211,11 +235,148 @@ public class AuthController : ControllerBase
             .Include(t => t.User).ThenInclude(u => u.Applicant)
             .Include(t => t.User).ThenInclude(u => u.Employee)
             .FirstOrDefaultAsync(t => t.ChallengeToken == request.ChallengeToken.Trim(), ct)
-            ?? throw new ApiException(401, "Сессия подтверждения не найдена. Выполните вход заново.", "invalid_2fa_challenge");
+            ?? throw new ApiException(401, "Сессия подтверждения не найдена. Выполните регистрацию заново.", "invalid_2fa_challenge");
 
         existing.IsUsed = true;
         var nextChallenge = await CreateAndSendTwoFactorCodeAsync(existing.User, ct);
         return Ok(nextChallenge);
+    }
+
+    /// <summary>
+    /// Выпуск администратором суточного (24 часа) токена для назначения роли пользователю при активации.
+    /// </summary>
+    [HttpPost("admin/role-tokens")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(RoleTokenDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<RoleTokenDto>> CreateRoleToken(
+        [FromBody] CreateRoleTokenRequestDto request,
+        CancellationToken ct)
+    {
+        var adminId = User.GetUserId();
+        var admin = await _db.Users.FirstOrDefaultAsync(u => u.Id == adminId, ct)
+            ?? throw new ApiException(401, "Пользователь не найден.", "unauthorized");
+
+        var rawToken = $"RT-{Convert.ToHexString(RandomNumberGenerator.GetBytes(12))}";
+        var entity = new RoleToken
+        {
+            Token = rawToken,
+            TargetRole = request.TargetRole,
+            IssuedByUserId = admin.Id,
+            ExpiresAt = DateTime.UtcNow.AddHours(24),
+            IsUsed = false,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _db.RoleTokens.Add(entity);
+        await _db.SaveChangesAsync(ct);
+
+        return StatusCode(StatusCodes.Status201Created, new RoleTokenDto
+        {
+            Id = entity.Id,
+            Token = entity.Token,
+            TargetRole = entity.TargetRole,
+            IssuedByEmail = admin.Email,
+            ExpiresAt = entity.ExpiresAt,
+            IsUsed = entity.IsUsed,
+            CreatedAt = entity.CreatedAt
+        });
+    }
+
+    /// <summary>
+    /// Список выпущенных суточных токенов ролей (только администратор).
+    /// </summary>
+    [HttpGet("admin/role-tokens")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(IReadOnlyList<RoleTokenDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<RoleTokenDto>>> GetRoleTokens(CancellationToken ct)
+    {
+        var items = await _db.RoleTokens
+            .Include(t => t.IssuedByUser)
+            .Include(t => t.UsedByUser)
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(50)
+            .Select(t => new RoleTokenDto
+            {
+                Id = t.Id,
+                Token = t.Token,
+                TargetRole = t.TargetRole,
+                IssuedByEmail = t.IssuedByUser.Email,
+                ExpiresAt = t.ExpiresAt,
+                IsUsed = t.IsUsed,
+                UsedByEmail = t.UsedByUser != null ? t.UsedByUser.Email : null,
+                UsedAt = t.UsedAt,
+                CreatedAt = t.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        return Ok(items);
+    }
+
+    /// <summary>
+    /// Применение выданного администратором суточного токена: присваивает пользователю роль из токена и обновляет JWT на 24 часа.
+    /// </summary>
+    [HttpPost("apply-role-token")]
+    [Authorize]
+    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AuthResponseDto>> ApplyRoleToken(
+        [FromBody] ApplyRoleTokenRequestDto request,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        var user = await _db.Users
+            .Include(u => u.Applicant)
+            .Include(u => u.Employee)
+            .FirstOrDefaultAsync(u => u.Id == userId, ct)
+            ?? throw new ApiException(404, "Пользователь не найден.", "user_not_found");
+
+        var tokenStr = request.Token.Trim();
+        var roleToken = await _db.RoleTokens.FirstOrDefaultAsync(t => t.Token == tokenStr, ct)
+            ?? throw new ApiException(404, "Токен назначения роли не найден.", "role_token_not_found");
+
+        if (roleToken.IsUsed)
+            throw new ApiException(409, "Этот токен уже был использован.", "role_token_already_used");
+
+        if (roleToken.ExpiresAt <= DateTime.UtcNow)
+            throw new ApiException(400, "Срок действия суточного токена истёк.", "role_token_expired");
+
+        user.Role = roleToken.TargetRole;
+
+        if (roleToken.TargetRole != UserRole.Applicant && user.Employee == null)
+        {
+            var empName = user.Applicant != null
+                ? DomainMappers.FormatFullName(user.Applicant.LastName, user.Applicant.FirstName, user.Applicant.MiddleName, user.Email)
+                : user.Email;
+
+            var emp = new Employee
+            {
+                UserId = user.Id,
+                FullName = empName,
+                Position = roleToken.TargetRole == UserRole.Admin ? "Администратор" : "Сотрудник приёмной комиссии",
+                Department = "Приёмная комиссия"
+            };
+            _db.Employees.Add(emp);
+            user.Employee = emp;
+        }
+
+        roleToken.IsUsed = true;
+        roleToken.UsedByUserId = user.Id;
+        roleToken.UsedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(ct);
+
+        var displayName = ResolveDisplayName(user);
+        var (jwtToken, expiresAt) = _jwt.GenerateToken(user, displayName);
+
+        return Ok(new AuthResponseDto
+        {
+            Token = jwtToken,
+            ExpiresAt = expiresAt,
+            User = BuildUserSummary(user, displayName)
+        });
     }
 
     /// <summary>
@@ -232,7 +393,8 @@ public class AuthController : ControllerBase
     [HttpGet("me")]
     [Authorize]
     [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserSummaryDto>> Me(CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -247,7 +409,6 @@ public class AuthController : ControllerBase
 
     private async Task<LoginChallengeDto> CreateAndSendTwoFactorCodeAsync(User user, CancellationToken ct)
     {
-        // Invalidate previous unused codes for this user
         var oldCodes = await _db.TwoFactorCodes
             .Where(c => c.UserId == user.Id && !c.IsUsed)
             .ToListAsync(ct);
@@ -311,6 +472,7 @@ public class AuthController : ControllerBase
         DisplayName = displayName,
         ApplicantId = user.Applicant?.Id,
         EmployeeId = user.Employee?.Id,
-        IsStudent = user.Applicant?.IsStudent
+        IsStudent = user.Applicant?.IsStudent,
+        LivesInDormitory = user.Applicant?.LivesInDormitory
     };
 }

@@ -2,6 +2,7 @@ import {
   ApplicationStatus,
   DocumentType,
   DocumentVerificationStatus,
+  DormitoryRequestStatus,
   EducationBase,
   EducationBasis,
   EducationForm,
@@ -62,6 +63,18 @@ export const DOC_VERIFY_LABELS: Record<DocumentVerificationStatus, string> = {
 export const DOC_VERIFY_COLORS: Record<DocumentVerificationStatus, string> = {
   Pending: 'bg-slate-100 text-slate-700 border-slate-200',
   Verified: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Rejected: 'bg-red-50 text-red-700 border-red-200',
+};
+
+export const DORMITORY_STATUS_LABELS: Record<DormitoryRequestStatus, string> = {
+  Pending: 'На рассмотрении',
+  Approved: 'Одобрено',
+  Rejected: 'Отклонено',
+};
+
+export const DORMITORY_STATUS_COLORS: Record<DormitoryRequestStatus, string> = {
+  Pending: 'bg-sky-50 text-sky-700 border-sky-200',
+  Approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   Rejected: 'bg-red-50 text-red-700 border-red-200',
 };
 

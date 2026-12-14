@@ -50,6 +50,11 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<bool>("LivesInDormitory")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("MiddleName")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -67,6 +72,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("IsStudent");
+
+                    b.HasIndex("LivesInDormitory");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -1031,6 +1038,134 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Admissions.Domain.Entities.DormitoryRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("ApplicantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("HasBenefit")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("PreferredRoomType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("ReviewComment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int?>("ReviewedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicantId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("DormitoryRequests", (string)null);
+
+                    b.HasOne("Admissions.Domain.Entities.Applicant", "Applicant")
+                        .WithMany("DormitoryRequests")
+                        .HasForeignKey("ApplicantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Admissions.Domain.Entities.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Applicant");
+
+                    b.Navigation("ReviewedByUser");
+                });
+
+            modelBuilder.Entity("Admissions.Domain.Entities.RoleToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("IssuedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsUsed")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("TargetRole")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("UsedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedByUserId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UsedByUserId");
+
+                    b.HasIndex("ExpiresAt", "IsUsed");
+
+                    b.ToTable("RoleTokens", (string)null);
+
+                    b.HasOne("Admissions.Domain.Entities.User", "IssuedByUser")
+                        .WithMany("IssuedRoleTokens")
+                        .HasForeignKey("IssuedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Admissions.Domain.Entities.User", "UsedByUser")
+                        .WithMany()
+                        .HasForeignKey("UsedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("IssuedByUser");
+
+                    b.Navigation("UsedByUser");
+                });
+
             modelBuilder.Entity("Admissions.Domain.Entities.Applicant", b =>
                 {
                     b.Navigation("Applications");
@@ -1038,6 +1173,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Navigation("Documents");
 
                     b.Navigation("DocumentsData");
+
+                    b.Navigation("DormitoryRequests");
 
                     b.Navigation("Enrollments");
                 });
@@ -1107,6 +1244,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.Navigation("Applicant");
 
                     b.Navigation("Employee");
+
+                    b.Navigation("IssuedRoleTokens");
 
                     b.Navigation("TwoFactorCodes");
                 });

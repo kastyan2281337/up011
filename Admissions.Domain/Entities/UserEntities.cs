@@ -15,6 +15,26 @@ public class User
     public Applicant? Applicant { get; set; }
     public Employee? Employee { get; set; }
     public ICollection<TwoFactorCode> TwoFactorCodes { get; set; } = new List<TwoFactorCode>();
+    public ICollection<RoleToken> IssuedRoleTokens { get; set; } = new List<RoleToken>();
+}
+
+/// <summary>
+/// Суточный токен назначения роли, выдаваемый администратором.
+/// </summary>
+public class RoleToken
+{
+    public int Id { get; set; }
+    public string Token { get; set; } = string.Empty;
+    public UserRole TargetRole { get; set; }
+    public int IssuedByUserId { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public bool IsUsed { get; set; }
+    public int? UsedByUserId { get; set; }
+    public DateTime? UsedAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public User IssuedByUser { get; set; } = null!;
+    public User? UsedByUser { get; set; }
 }
 
 public class TwoFactorCode
@@ -43,6 +63,7 @@ public class Applicant
     public string? Phone { get; set; }
     public string? Address { get; set; }
     public bool IsStudent { get; set; }
+    public bool LivesInDormitory { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     public User User { get; set; } = null!;
@@ -50,6 +71,27 @@ public class Applicant
     public ICollection<Application> Applications { get; set; } = new List<Application>();
     public ICollection<Document> Documents { get; set; } = new List<Document>();
     public ICollection<ApplicationEnrollment> Enrollments { get; set; } = new List<ApplicationEnrollment>();
+    public ICollection<DormitoryRequest> DormitoryRequests { get; set; } = new List<DormitoryRequest>();
+}
+
+/// <summary>
+/// Заявка на получение места в общежитии.
+/// </summary>
+public class DormitoryRequest
+{
+    public int Id { get; set; }
+    public int ApplicantId { get; set; }
+    public string PreferredRoomType { get; set; } = "Стандарт (2-3 места)";
+    public bool HasBenefit { get; set; }
+    public string? Comment { get; set; }
+    public DormitoryRequestStatus Status { get; set; } = DormitoryRequestStatus.Pending;
+    public int? ReviewedByUserId { get; set; }
+    public string? ReviewComment { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    public Applicant Applicant { get; set; } = null!;
+    public User? ReviewedByUser { get; set; }
 }
 
 /// <summary>
