@@ -81,51 +81,6 @@ export function LoginPage() {
           </Link>
         </p>
       </div>
-
-      <div className="card border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600">
-        <div className="mb-2 font-semibold text-slate-800">Демонстрационные учётные записи (Seed в БД):</div>
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span>Абитуриент (студент): <code>ivanov@applicant.local</code> / <code>Applicant123!</code></span>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('ivanov@applicant.local');
-                setPassword('Applicant123!');
-              }}
-              className="text-blue-600 hover:underline"
-            >
-              Подставить
-            </button>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span>Сотрудник: <code>officer@admissions.local</code> / <code>Officer123!</code></span>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('officer@admissions.local');
-                setPassword('Officer123!');
-              }}
-              className="text-blue-600 hover:underline"
-            >
-              Подставить
-            </button>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span>Админ: <code>admin@admissions.local</code> / <code>Admin123!</code></span>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('admin@admissions.local');
-                setPassword('Admin123!');
-              }}
-              className="text-blue-600 hover:underline"
-            >
-              Подставить
-            </button>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
