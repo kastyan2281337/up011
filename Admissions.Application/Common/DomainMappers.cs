@@ -66,6 +66,7 @@ public static class DomainMappers
             Phone = a.Phone,
             Address = a.Address,
             IsStudent = a.IsStudent,
+            LivesInDormitory = a.LivesInDormitory,
             Snils = d?.Snils,
             PassportSeriesNumber = d?.PassportSeriesNumber,
             PassportIssuedBy = d?.PassportIssuedBy,

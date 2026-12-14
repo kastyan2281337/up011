@@ -54,10 +54,12 @@ public class ApplicantConfiguration : IEntityTypeConfiguration<Applicant>
         builder.Property(x => x.Phone).HasMaxLength(30);
         builder.Property(x => x.Address).HasMaxLength(500);
         builder.Property(x => x.IsStudent).HasDefaultValue(false);
+        builder.Property(x => x.LivesInDormitory).HasDefaultValue(false);
 
         builder.HasIndex(x => x.UserId).IsUnique();
         builder.HasIndex(x => new { x.LastName, x.FirstName });
         builder.HasIndex(x => x.IsStudent);
+        builder.HasIndex(x => x.LivesInDormitory);
 
         builder.HasOne(x => x.User)
             .WithOne(u => u.Applicant)
@@ -420,5 +422,57 @@ public class SystemSettingConfiguration : IEntityTypeConfiguration<SystemSetting
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.CampaignName).IsRequired().HasMaxLength(200);
+    }
+}
+
+public class RoleTokenConfiguration : IEntityTypeConfiguration<RoleToken>
+{
+    public void Configure(EntityTypeBuilder<RoleToken> builder)
+    {
+        builder.ToTable("RoleTokens");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Token).IsRequired().HasMaxLength(128);
+        builder.Property(x => x.TargetRole).HasConversion<string>().HasMaxLength(30);
+
+        builder.HasIndex(x => x.Token).IsUnique();
+        builder.HasIndex(x => new { x.ExpiresAt, x.IsUsed });
+
+        builder.HasOne(x => x.IssuedByUser)
+            .WithMany(u => u.IssuedRoleTokens)
+            .HasForeignKey(x => x.IssuedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.UsedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.UsedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+public class DormitoryRequestConfiguration : IEntityTypeConfiguration<DormitoryRequest>
+{
+    public void Configure(EntityTypeBuilder<DormitoryRequest> builder)
+    {
+        builder.ToTable("DormitoryRequests");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.PreferredRoomType).IsRequired().HasMaxLength(100);
+        builder.Property(x => x.Comment).HasMaxLength(1000);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.ReviewComment).HasMaxLength(1000);
+
+        builder.HasIndex(x => x.ApplicantId);
+        builder.HasIndex(x => x.Status);
+
+        builder.HasOne(x => x.Applicant)
+            .WithMany(a => a.DormitoryRequests)
+            .HasForeignKey(x => x.ApplicantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.ReviewedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.ReviewedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

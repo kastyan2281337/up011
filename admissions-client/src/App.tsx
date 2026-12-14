@@ -7,6 +7,7 @@ import { ApplicantDashboardPage } from './pages/ApplicantDashboardPage';
 import { ApplicantProfilePage } from './pages/ApplicantProfilePage';
 import { ApplicationStatusPage } from './pages/ApplicationStatusPage';
 import { DocumentsUploadPage } from './pages/DocumentsUploadPage';
+import { DormitoryPage } from './pages/DormitoryPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { OcrReviewPage } from './pages/OcrReviewPage';
@@ -71,6 +72,14 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={['Applicant']}>
                   <ApplicationStatusPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/applicant/dormitory"
+              element={
+                <ProtectedRoute allowedRoles={['Applicant']}>
+                  <DormitoryPage />
                 </ProtectedRoute>
               }
             />

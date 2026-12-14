@@ -67,3 +67,10 @@ public enum DocumentVerificationStatus
     Verified = 1,
     Rejected = 2
 }
+
+public enum DormitoryRequestStatus
+{
+    Pending = 0,  // На рассмотрении
+    Approved = 1, // Одобрено
+    Rejected = 2  // Отклонено
+}

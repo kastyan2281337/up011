@@ -291,7 +291,8 @@ public static class DbSeeder
             Gender = Gender.Male,
             Phone = "+7 (912) 345-67-89",
             Address = "г. Екатеринбург, ул. Малышева, д. 15, кв. 44",
-            IsStudent = true // Зачислен в группу ИСП-11
+            IsStudent = true, // Зачислен в группу ИСП-11
+            LivesInDormitory = true
         };
 
         var app2 = new Applicant
@@ -510,6 +511,19 @@ public static class DbSeeder
                 ChangedAt = DateTime.UtcNow.AddHours(-12),
                 Comment = "Не предоставлен читаемый скан аттестата в установленный срок."
             });
+
+        db.DormitoryRequests.Add(new DormitoryRequest
+        {
+            ApplicantId = app1.Id,
+            PreferredRoomType = "Стандарт (2-3 места)",
+            HasBenefit = false,
+            Comment = "Иногородний студент 1 курса, требуется место на учебный год.",
+            Status = DormitoryRequestStatus.Approved,
+            ReviewedByUserId = officerUser.Id,
+            ReviewComment = "Заселён в общежитие №1, комната 204.",
+            CreatedAt = DateTime.UtcNow.AddDays(-1),
+            UpdatedAt = DateTime.UtcNow.AddDays(-1)
+        });
 
         await db.SaveChangesAsync(cancellationToken);
     }

@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, GraduationCap, Plus, Settings, Shield, Trash2, Users } from 'lucide-react';
-import { apiClient } from '../lib/apiClient';
-import { EDU_BASE_LABELS, EDU_BASIS_LABELS, EDU_FORM_LABELS, ROLE_LABELS } from '../lib/formatters';
+import { Building2, Copy, GraduationCap, KeyRound, Plus, Settings, Shield, Trash2, Users } from 'lucide-react';
+import { apiClient, getStoredToken } from '../lib/apiClient';
+import { EDU_BASE_LABELS, EDU_BASIS_LABELS, EDU_FORM_LABELS, ROLE_LABELS, formatDateTime } from '../lib/formatters';
 import {
   AdminStats,
   EducationBase,
   EducationBasis,
   EducationForm,
   Organization,
+  RoleTokenItem,
   StudentGroup,
   StudyProgram,
   SubjectItem,
@@ -17,13 +18,15 @@ import {
 } from '../types/api';
 
 export function AdminDashboardPage() {
-  const [tab, setTab] = useState<'stats' | 'programs' | 'groups' | 'orgs' | 'users' | 'settings'>('stats');
+  const [tab, setTab] = useState<'stats' | 'programs' | 'groups' | 'orgs' | 'users' | 'tokens' | 'settings'>('stats');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [groups, setGroups] = useState<StudentGroup[]>([]);
   const [programs, setPrograms] = useState<StudyProgram[]>([]);
   const [users, setUsers] = useState<UserManagementItem[]>([]);
+  const [roleTokens, setRoleTokens] = useState<RoleTokenItem[]>([]);
+  const [newTokenRole, setNewTokenRole] = useState<UserRole>('Officer');
   const [settings, setSettings] = useState<SystemSettings | null>(null);
 
   const [newSubject, setNewSubject] = useState({ code: '', name: '' });
@@ -57,7 +60,7 @@ export function AdminDashboardPage() {
 
   const loadAll = async () => {
     try {
-      const [s, o, p, u, cfg, subj, grp] = await Promise.all([
+      const [s, o, p, u, cfg, subj, grp, rTok] = await Promise.all([
         apiClient.get<AdminStats>('/admin/stats'),
         apiClient.get<Organization[]>('/organizations', { includeInactive: true }),
         apiClient.get<StudyProgram[]>('/programs', { includeInactive: true }),
@@ -65,6 +68,7 @@ export function AdminDashboardPage() {
         apiClient.get<SystemSettings>('/admin/settings'),
         apiClient.get<SubjectItem[]>('/subjects'),
         apiClient.get<StudentGroup[]>('/groups'),
+        apiClient.get<RoleTokenItem[]>('/auth/admin/role-tokens'),
       ]);
       setStats(s);
       setOrgs(o);
@@ -73,6 +77,7 @@ export function AdminDashboardPage() {
       setSettings(cfg);
       setSubjects(subj);
       setGroups(grp);
+      setRoleTokens(rTok);
       if (!newProgram.organizationId && o[0]) {
         setNewProgram((prev) => ({ ...prev, organizationId: o[0].id }));
       }
@@ -124,6 +129,28 @@ export function AdminDashboardPage() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить группу.');
+    }
+  };
+
+  const handleIssueRoleToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    try {
+      const issued = await apiClient.post<RoleTokenItem>('/auth/admin/role-tokens', { targetRole: newTokenRole });
+      setSuccess(`Выпущен суточный токен ${issued.token} для роли ${ROLE_LABELS[issued.targetRole]}.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось выпустить токен роли.');
+    }
+  };
+
+  const handleCopyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setSuccess(`${label} скопирован в буфер обмена.`);
+    } catch {
+      setSuccess(`${label}: ${text}`);
     }
   };
 
@@ -276,6 +303,7 @@ export function AdminDashboardPage() {
           { id: 'groups', label: `Группы и специальности (${groups.length})`, icon: GraduationCap },
           { id: 'orgs', label: `Организации (${orgs.length})`, icon: Building2 },
           { id: 'users', label: `Пользователи (${users.length})`, icon: Users },
+          { id: 'tokens', label: 'Токены (24ч)', icon: KeyRound },
           { id: 'settings', label: 'Настройки системы', icon: Settings },
         ].map((item) => (
           <button
@@ -323,6 +351,17 @@ export function AdminDashboardPage() {
               <div className="mt-1 text-3xl font-bold text-emerald-700">
                 {stats.totalSubjects} / {stats.totalGroups}
               </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="card p-5">
+              <div className="text-xs text-slate-500">Студентов в общежитии</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{stats.totalDormitoryStudents}</div>
+            </div>
+            <div className="card p-5">
+              <div className="text-xs text-slate-500">Заявок на общежитие на рассмотрении</div>
+              <div className="mt-1 text-2xl font-bold text-blue-700">{stats.pendingDormitoryRequests}</div>
             </div>
           </div>
 
@@ -810,6 +849,93 @@ export function AdminDashboardPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'tokens' && (
+        <div className="space-y-6">
+          <div className="card flex flex-wrap items-center justify-between gap-4 p-6">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Быстрый JWT-токен администратора (24 часа)</h2>
+              <p className="text-xs text-slate-500">
+                Для авторизации в Swagger UI и внешних сервисах (или используйте <code>POST /api/auth/token</code> без 2FA).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCopyText(getStoredToken() ?? '', 'JWT-токен (24 часа)')}
+              className="btn-secondary text-xs"
+            >
+              <Copy className="h-3.5 w-3.5" /> Скопировать текущий 24ч JWT
+            </button>
+          </div>
+
+          <form onSubmit={handleIssueRoleToken} className="card space-y-4 p-6">
+            <h2 className="text-base font-semibold text-slate-900">Выпустить суточный токен назначения роли</h2>
+            <p className="text-xs text-slate-500">
+              Действует 24 часа. При активации этого токена (в шапке сайта «Токен роли» или через <code>POST /api/auth/apply-role-token</code>) пользователю присваивается выбранная роль в БД.
+            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="w-64">
+                <label className="label-text">Роль при использовании токена</label>
+                <select
+                  className="input-field"
+                  value={newTokenRole}
+                  onChange={(e) => setNewTokenRole(e.target.value as UserRole)}
+                >
+                  <option value="Officer">Сотрудник приёмной комиссии (Officer)</option>
+                  <option value="Admin">Администратор (Admin)</option>
+                  <option value="Applicant">Абитуриент (Applicant)</option>
+                </select>
+              </div>
+              <button type="submit" className="btn-primary">
+                <KeyRound className="h-4 w-4" /> Выпустить токен на 24 часа
+              </button>
+            </div>
+          </form>
+
+          <div className="card overflow-x-auto p-6">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">Выпущенные токены ролей</h3>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-2 pr-3">Токен</th>
+                  <th className="py-2 pr-3">Роль</th>
+                  <th className="py-2 pr-3">Истекает</th>
+                  <th className="py-2 pr-3">Статус</th>
+                  <th className="py-2 text-right">Копировать</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {roleTokens.map((rt) => (
+                  <tr key={rt.id}>
+                    <td className="py-2.5 pr-3 font-mono font-semibold text-blue-700">{rt.token}</td>
+                    <td className="py-2.5 pr-3">{ROLE_LABELS[rt.targetRole]}</td>
+                    <td className="py-2.5 pr-3 text-slate-500">{formatDateTime(rt.expiresAt)}</td>
+                    <td className="py-2.5 pr-3">
+                      {rt.isUsed ? (
+                        <span className="text-emerald-700">Активирован ({rt.usedByEmail})</span>
+                      ) : (
+                        <span className="text-sky-700">Ожидает использования</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyText(rt.token, 'Токен роли')}
+                        className="btn-secondary py-1 text-[11px]"
+                      >
+                        <Copy className="h-3 w-3" /> Копировать
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {roleTokens.length === 0 && (
+              <p className="py-6 text-center text-sm text-slate-500">Токены ещё не выпускались.</p>
+            )}
           </div>
         </div>
       )}
