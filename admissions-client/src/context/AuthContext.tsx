@@ -14,10 +14,11 @@ interface RegisterPayload {
 interface AuthContextValue {
   user: UserSummary | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<LoginChallenge>;
+  login: (email: string, password: string) => Promise<UserSummary>;
+  register: (payload: RegisterPayload) => Promise<LoginChallenge>;
   verifyTwoFactor: (challengeToken: string, code: string) => Promise<UserSummary>;
   resendTwoFactor: (challengeToken: string) => Promise<LoginChallenge>;
-  register: (payload: RegisterPayload) => Promise<LoginChallenge>;
+  applyRoleToken: (token: string) => Promise<UserSummary>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
 }
@@ -51,7 +52,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    return await apiClient.post<LoginChallenge>('/auth/login', { email, password });
+    const res = await apiClient.post<AuthResponse>('/auth/login', { email, password });
+    setStoredToken(res.token);
+    setUser(res.user);
+    return res.user;
+  };
+
+  const register = async (payload: RegisterPayload) => {
+    return await apiClient.post<LoginChallenge>('/auth/register', payload);
   };
 
   const verifyTwoFactor = async (challengeToken: string, code: string) => {
@@ -65,8 +73,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return await apiClient.post<LoginChallenge>('/auth/resend-2fa', { challengeToken });
   };
 
-  const register = async (payload: RegisterPayload) => {
-    return await apiClient.post<LoginChallenge>('/auth/register', payload);
+  const applyRoleToken = async (token: string) => {
+    const res = await apiClient.post<AuthResponse>('/auth/apply-role-token', { token });
+    setStoredToken(res.token);
+    setUser(res.user);
+    return res.user;
   };
 
   const logout = async () => {
@@ -84,7 +95,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, verifyTwoFactor, resendTwoFactor, register, logout, refreshMe }}
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        verifyTwoFactor,
+        resendTwoFactor,
+        applyRoleToken,
+        logout,
+        refreshMe,
+      }}
     >
       {children}
     </AuthContext.Provider>

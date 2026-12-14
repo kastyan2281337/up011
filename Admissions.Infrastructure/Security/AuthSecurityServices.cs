@@ -70,7 +70,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             ?? throw new InvalidOperationException("Jwt:Key is not configured.");
         var issuer = _configuration["Jwt:Issuer"] ?? "Admissions.Api";
         var audience = _configuration["Jwt:Audience"] ?? "Admissions.Client";
-        var expirationMinutes = int.TryParse(_configuration["Jwt:ExpirationMinutes"], out var mins) ? mins : 720;
+        var expirationMinutes = int.TryParse(_configuration["Jwt:ExpirationMinutes"], out var mins) ? mins : 1440;
 
         var expiresAt = DateTime.UtcNow.AddMinutes(expirationMinutes);
         var claims = new List<Claim>

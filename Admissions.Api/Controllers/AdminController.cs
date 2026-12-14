@@ -41,6 +41,8 @@ public class AdminController : ControllerBase
         {
             TotalApplicants = await _db.Applicants.CountAsync(ct),
             TotalStudents = await _db.Applicants.CountAsync(a => a.IsStudent, ct),
+            TotalDormitoryStudents = await _db.Applicants.CountAsync(a => a.IsStudent && a.LivesInDormitory, ct),
+            PendingDormitoryRequests = await _db.DormitoryRequests.CountAsync(r => r.Status == DormitoryRequestStatus.Pending, ct),
             TotalApplications = apps.Count,
             DraftApplications = apps.Count(a => a.Status == ApplicationStatus.Draft),
             SubmittedApplications = apps.Count(a => a.Status == ApplicationStatus.Submitted),

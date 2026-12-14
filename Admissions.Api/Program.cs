@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
 using Admissions.Api.Middleware;
+using Admissions.Api.Swagger;
+using Admissions.Application.Common;
 using Admissions.Application.Interfaces;
 using Admissions.Infrastructure;
 using Admissions.Infrastructure.Persistence;
@@ -25,6 +27,26 @@ builder.Host.UseSerilog((ctx, lc) =>
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = ctx =>
+        {
+            var errors = ctx.ModelState
+                .Where(kv => kv.Value?.Errors.Count > 0)
+                .ToDictionary(
+                    kv => kv.Key,
+                    kv => kv.Value!.Errors.Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Некорректное значение" : e.ErrorMessage).ToArray());
+
+            var firstError = errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Ошибка валидации входных данных.";
+            return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new ApiErrorResponse
+            {
+                StatusCode = StatusCodes.Status400BadRequest,
+                ErrorCode = "validation_error",
+                Message = firstError,
+                Errors = errors
+            });
+        };
+    })
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
@@ -47,8 +69,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = builder.Configuration["Jwt:Audience"] ?? "Admissions.Client",
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
-        // Allow inline file preview links in <img src> / <iframe> if query token is optionally supplied?
-        // Better: frontend fetches file blobs via Authorization header; keep Bearer header strict!
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.ContentType = "application/json; charset=utf-8";
+                await context.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(new ApiErrorResponse
+                {
+                    StatusCode = StatusCodes.Status401Unauthorized,
+                    ErrorCode = "unauthorized",
+                    Message = "Требуется авторизация (передайте корректный Bearer JWT-токен)."
+                }, DomainMappers.JsonOptions));
+            },
+            OnForbidden = async context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.ContentType = "application/json; charset=utf-8";
+                await context.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(new ApiErrorResponse
+                {
+                    StatusCode = StatusCodes.Status403Forbidden,
+                    ErrorCode = "forbidden",
+                    Message = "Недостаточно прав доступа для выполнения операции."
+                }, DomainMappers.JsonOptions));
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -102,6 +148,8 @@ builder.Services.AddSwaggerGen(c =>
     var appXml = Path.Combine(AppContext.BaseDirectory, "Admissions.Application.xml");
     if (File.Exists(appXml))
         c.IncludeXmlComments(appXml);
+
+    c.OperationFilter<StandardErrorResponsesOperationFilter>();
 });
 
 var app = builder.Build();

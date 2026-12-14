@@ -111,17 +111,37 @@
         </member>
         <member name="M:Admissions.Api.Controllers.AuthController.Login(Admissions.Application.DTOs.Auth.LoginRequestDto,System.Threading.CancellationToken)">
             <summary>
-            Шаг 1 входа (2FA): проверка пароля и отправка 6-значного кода подтверждения на почту пользователя.
+            Вход в систему по email и паролю без повторной отправки кода 2FA (сразу выдаёт JWT на 24 часа).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.IssueToken(Admissions.Application.DTOs.Auth.LoginRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Упрощённая выдача суточного (24 часа) JWT-токена для админки, Swagger и интеграций (без 2FA).
             </summary>
         </member>
         <member name="M:Admissions.Api.Controllers.AuthController.VerifyTwoFactor(Admissions.Application.DTOs.Auth.VerifyTwoFactorRequestDto,System.Threading.CancellationToken)">
             <summary>
-            Шаг 2 входа (2FA): проверка 6-значного кода из письма и выдача JWT-токена.
+            Шаг 2 регистрации: проверка 6-значного кода подтверждения почты и выдача JWT-токена на 24 часа.
             </summary>
         </member>
         <member name="M:Admissions.Api.Controllers.AuthController.ResendTwoFactor(Admissions.Application.DTOs.Auth.ResendTwoFactorRequestDto,System.Threading.CancellationToken)">
             <summary>
-            Повторная отправка 6-значного кода подтверждения 2FA на email пользователя.
+            Повторная отправка 6-значного кода подтверждения при регистрации.
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.CreateRoleToken(Admissions.Application.DTOs.Auth.CreateRoleTokenRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Выпуск администратором суточного (24 часа) токена для назначения роли пользователю при активации.
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.GetRoleTokens(System.Threading.CancellationToken)">
+            <summary>
+            Список выпущенных суточных токенов ролей (только администратор).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.ApplyRoleToken(Admissions.Application.DTOs.Auth.ApplyRoleTokenRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Применение выданного администратором суточного токена: присваивает пользователю роль из токена и обновляет JWT на 24 часа.
             </summary>
         </member>
         <member name="M:Admissions.Api.Controllers.AuthController.Logout">
@@ -162,6 +182,26 @@
         <member name="M:Admissions.Api.Controllers.DocumentsController.Verify(System.Int32,Admissions.Application.DTOs.Documents.VerifyDocumentRequestDto,System.Threading.CancellationToken)">
             <summary>
             Подтверждение или отклонение документа сотрудником приёмной комиссии.
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.DormitoryController.GetMyRequests(System.Threading.CancellationToken)">
+            <summary>
+            Получение своих заявок на общежитие (для абитуриента/студента).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.DormitoryController.CreateRequest(Admissions.Application.DTOs.Students.CreateDormitoryRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Подача формы на получение места в общежитии.
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.DormitoryController.GetAllRequests(System.Nullable{Admissions.Domain.Enums.DormitoryRequestStatus},System.Threading.CancellationToken)">
+            <summary>
+            Получение всех заявок на получение места в общежитии (сотрудник приёмной комиссии и администратор).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.DormitoryController.ReviewRequest(System.Int32,Admissions.Application.DTOs.Students.ReviewDormitoryRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Рассмотрение заявки на общежитие (при одобрении у студента с IsStudent=true выставляется LivesInDormitory=true).
             </summary>
         </member>
         <member name="M:Admissions.Api.Controllers.GroupsController.GetAll(System.Nullable{System.Int32},System.Threading.CancellationToken)">
@@ -254,6 +294,31 @@
             Удаление программы СПО (только администратор, если по ней нет заявлений).
             </summary>
         </member>
+        <member name="M:Admissions.Api.Controllers.StudentsController.VerifyStudentDormitory(Admissions.Application.DTOs.Students.VerifyStudentDormitoryRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Проверка логина и пароля пользователя: подтверждает, что он является студентом (IsStudent = true), возвращает ID, ФИО и проживание в общежитии.
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.StudentsController.GetAllStudents(System.Threading.CancellationToken)">
+            <summary>
+            Получение списка всех зачисленных студентов (Applicants с флагом IsStudent = true).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.StudentsController.GetDormitoryStudents(System.Threading.CancellationToken)">
+            <summary>
+            Получение списка всех студентов, проживающих в общежитии (IsStudent = true и LivesInDormitory = true).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.StudentsController.GetGroupByStudentId(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Получение ID и названия учебной группы по ID студента (абитуриента с флагом IsStudent = true).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.StudentsController.SetDormitoryFlag(System.Int32,Admissions.Application.DTOs.Students.UpdateStudentDormitoryFlagDto,System.Threading.CancellationToken)">
+            <summary>
+            Ручное изменение флага проживания в общежитии (LivesInDormitory) у студента (сотрудник/админ).
+            </summary>
+        </member>
         <member name="M:Admissions.Api.Controllers.SubjectsController.GetAll(System.Threading.CancellationToken)">
             <summary>
             Получение справочника специальностей (таблица Subjects для 3НФ в Programs и привязки групп).
@@ -272,6 +337,11 @@
         <member name="M:Admissions.Api.Controllers.SubjectsController.Delete(System.Int32,System.Threading.CancellationToken)">
             <summary>
             Удаление специальности (если нет привязанных программ и групп).
+            </summary>
+        </member>
+        <member name="T:Admissions.Api.Swagger.StandardErrorResponsesOperationFilter">
+            <summary>
+            Автоматически добавляет корректные схемы ошибок ApiErrorResponse (400/401/403/500) в Swagger UI.
             </summary>
         </member>
     </members>

@@ -7,6 +7,8 @@ public class AdminStatsDto
 {
     public int TotalApplicants { get; set; }
     public int TotalStudents { get; set; }
+    public int TotalDormitoryStudents { get; set; }
+    public int PendingDormitoryRequests { get; set; }
     public int TotalApplications { get; set; }
     public int DraftApplications { get; set; }
     public int SubmittedApplications { get; set; }

@@ -83,6 +83,35 @@ public class UserSummaryDto
     public int? ApplicantId { get; set; }
     public int? EmployeeId { get; set; }
     public bool? IsStudent { get; set; }
+    public bool? LivesInDormitory { get; set; }
+}
+
+public class CreateRoleTokenRequestDto
+{
+    /// <summary>
+    /// Назначаемая роль при использовании токена (Officer или Admin).
+    /// </summary>
+    [Required]
+    public UserRole TargetRole { get; set; } = UserRole.Officer;
+}
+
+public class ApplyRoleTokenRequestDto
+{
+    [Required(ErrorMessage = "Укажите токен назначения роли")]
+    public string Token { get; set; } = string.Empty;
+}
+
+public class RoleTokenDto
+{
+    public int Id { get; set; }
+    public string Token { get; set; } = string.Empty;
+    public UserRole TargetRole { get; set; }
+    public string IssuedByEmail { get; set; } = string.Empty;
+    public DateTime ExpiresAt { get; set; }
+    public bool IsUsed { get; set; }
+    public string? UsedByEmail { get; set; }
+    public DateTime? UsedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public class AuthResponseDto

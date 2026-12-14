@@ -20,6 +20,48 @@ export type DocumentType =
   | 'Photo'
   | 'Other';
 export type DocumentVerificationStatus = 'Pending' | 'Verified' | 'Rejected';
+export type DormitoryRequestStatus = 'Pending' | 'Approved' | 'Rejected';
+
+export interface RoleTokenItem {
+  id: number;
+  token: string;
+  targetRole: UserRole;
+  issuedByEmail: string;
+  expiresAt: string;
+  isUsed: boolean;
+  usedByEmail?: string | null;
+  usedAt?: string | null;
+  createdAt: string;
+}
+
+export interface StudentListItem {
+  id: number;
+  userId: number;
+  fullName: string;
+  email: string;
+  phone?: string | null;
+  isStudent: boolean;
+  livesInDormitory: boolean;
+  groupId?: number | null;
+  groupName?: string | null;
+}
+
+export interface DormitoryRequestItem {
+  id: number;
+  applicantId: number;
+  applicantFullName: string;
+  applicantEmail: string;
+  isStudent: boolean;
+  livesInDormitory: boolean;
+  groupName?: string | null;
+  preferredRoomType: string;
+  hasBenefit: boolean;
+  comment?: string | null;
+  status: DormitoryRequestStatus;
+  reviewComment?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface LoginChallenge {
   requiresTwoFactor: boolean;
@@ -43,6 +85,7 @@ export interface UserSummary {
   applicantId?: number | null;
   employeeId?: number | null;
   isStudent?: boolean | null;
+  livesInDormitory?: boolean | null;
 }
 
 export interface AuthResponse {
@@ -63,6 +106,7 @@ export interface ApplicantProfile {
   phone?: string | null;
   address?: string | null;
   isStudent: boolean;
+  livesInDormitory: boolean;
   snils?: string | null;
   passportSeriesNumber?: string | null;
   passportIssuedBy?: string | null;
@@ -80,6 +124,7 @@ export interface ApplicantProfile {
 export interface ApplicantDashboard {
   greetingName: string;
   isStudent: boolean;
+  livesInDormitory: boolean;
   enrolledGroupName?: string | null;
   profileCompletenessPercent: number;
   hasSnils: boolean;
@@ -150,6 +195,7 @@ export interface ApplicationListItem {
   applicantFullName: string;
   applicantEmail: string;
   isStudent: boolean;
+  livesInDormitory: boolean;
   snils?: string | null;
   averageCertificateScore?: number | null;
   programId: number;
@@ -301,6 +347,8 @@ export interface PagedResult<T> {
 export interface AdminStats {
   totalApplicants: number;
   totalStudents: number;
+  totalDormitoryStudents: number;
+  pendingDormitoryRequests: number;
   totalApplications: number;
   draftApplications: number;
   submittedApplications: number;

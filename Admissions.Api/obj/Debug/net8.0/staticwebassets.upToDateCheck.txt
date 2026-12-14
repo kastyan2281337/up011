@@ -1,3 +1,0 @@
-wwwroot\assets\index-DeJ24Pic.js
-wwwroot\assets\index-Dy0fcyRH.css
-wwwroot\index.html

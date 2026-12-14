@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GraduationCap, LogOut, Menu, X } from 'lucide-react';
+import { GraduationCap, KeyRound, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_LABELS } from '../lib/formatters';
 import { Link, NavLink, useNavigate } from '../lib/router';
@@ -10,9 +10,13 @@ interface NavItem {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, applyRoleToken } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [tokenModalOpen, setTokenModalOpen] = useState(false);
+  const [roleTokenInput, setRoleTokenInput] = useState('');
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [applyingToken, setApplyingToken] = useState(false);
 
   const navItems: NavItem[] = (() => {
     if (!user) {
@@ -28,7 +32,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         { to: '/programs', label: 'Специальности' },
         { to: '/applicant/documents', label: 'Документы' },
         { to: '/applicant/ocr', label: 'OCR-проверка' },
-        { to: '/applicant/applications', label: 'Заявления и рейтинг' },
+        { to: '/applicant/applications', label: 'Заявления' },
+        { to: '/applicant/dormitory', label: 'Общежитие' },
       ];
     }
     if (user.role === 'Officer') {
@@ -48,6 +53,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
     await logout();
     setMobileOpen(false);
     navigate('/login');
+  };
+
+  const handleApplyToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTokenError(null);
+    setApplyingToken(true);
+    try {
+      const updated = await applyRoleToken(roleTokenInput.trim());
+      setTokenModalOpen(false);
+      setRoleTokenInput('');
+      if (updated.role === 'Admin') navigate('/admin');
+      else if (updated.role === 'Officer') navigate('/officer');
+      else navigate('/applicant/dashboard');
+    } catch (err) {
+      setTokenError(err instanceof Error ? err.message : 'Не удалось применить токен роли.');
+    } finally {
+      setApplyingToken(false);
+    }
   };
 
   return (
@@ -91,6 +114,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <div className="text-xs font-medium text-slate-900">{user.displayName}</div>
                   <div className="text-[11px] text-slate-500">{ROLE_LABELS[user.role]}</div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setTokenModalOpen(true)}
+                  className="btn-secondary py-1.5 text-xs"
+                  title="Активировать токен роли"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Токен роли
+                </button>
                 <button type="button" onClick={handleLogout} className="btn-secondary py-1.5 text-xs">
                   <LogOut className="h-3.5 w-3.5" />
                   Выйти
@@ -185,6 +217,61 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </a>
         </div>
       </footer>
+
+      {tokenModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="card w-full max-w-md space-y-4 p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">Активировать токен роли (24ч)</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setTokenModalOpen(false);
+                  setTokenError(null);
+                }}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Введите токен, выданный администратором. После активации вашей учётной записи будет присвоена указанная в токене роль.
+            </p>
+            {tokenError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {tokenError}
+              </div>
+            )}
+            <form onSubmit={handleApplyToken} className="space-y-3">
+              <div>
+                <label className="label-text">Токен роли</label>
+                <input
+                  required
+                  className="input-field font-mono"
+                  placeholder="RT-..."
+                  value={roleTokenInput}
+                  onChange={(e) => setRoleTokenInput(e.target.value)}
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTokenModalOpen(false);
+                    setTokenError(null);
+                  }}
+                  className="btn-secondary text-xs"
+                >
+                  Отмена
+                </button>
+                <button type="submit" disabled={applyingToken} className="btn-primary text-xs">
+                  {applyingToken ? 'Применение...' : 'Применить роль'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
