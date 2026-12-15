@@ -50,6 +50,20 @@ public class UserManagementDto
     public int ApplicationsCount { get; set; }
 }
 
+public class UserWithPasswordHashDto
+{
+    public int Id { get; set; }
+    public string Email { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public UserRole Role { get; set; }
+    public bool IsActive { get; set; }
+    public bool EmailConfirmed { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public bool? IsStudent { get; set; }
+    public bool? LivesInDormitory { get; set; }
+}
+
 public class CreateEmployeeRequestDto
 {
     [Required]

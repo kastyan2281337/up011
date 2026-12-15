@@ -221,6 +221,58 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
+    /// Выдача прав администратора пользователю в 1 клик (активирует учётную запись и назначает роль Admin).
+    /// </summary>
+    [HttpPost("users/{id:int}/make-admin")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(UserManagementDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserManagementDto>> MakeAdmin(int id, CancellationToken ct)
+    {
+        var user = await _db.Users
+            .Include(u => u.Employee)
+            .Include(u => u.Applicant).ThenInclude(a => a!.Applications)
+            .FirstOrDefaultAsync(u => u.Id == id, ct)
+            ?? throw new ApiException(404, "Пользователь не найден.", "user_not_found");
+
+        user.Role = UserRole.Admin;
+        user.IsActive = true;
+        user.EmailConfirmed = true;
+
+        if (user.Employee == null)
+        {
+            var fullName = user.Applicant != null
+                ? DomainMappers.FormatFullName(user.Applicant.LastName, user.Applicant.FirstName, user.Applicant.MiddleName, user.Email)
+                : user.Email;
+
+            user.Employee = new Employee
+            {
+                UserId = user.Id,
+                FullName = fullName,
+                Position = "Администратор",
+                Department = "Приёмная комиссия"
+            };
+            _db.Employees.Add(user.Employee);
+        }
+
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(new UserManagementDto
+        {
+            Id = user.Id,
+            Email = user.Email,
+            Role = user.Role,
+            IsActive = user.IsActive,
+            CreatedAt = user.CreatedAt,
+            FullName = user.Employee.FullName,
+            Position = user.Employee.Position,
+            Department = user.Employee.Department,
+            IsStudent = user.Applicant?.IsStudent,
+            ApplicationsCount = user.Applicant?.Applications.Count ?? 0
+        });
+    }
+
+    /// <summary>
     /// Получение текущих параметров приёмной кампании.
     /// </summary>
     [HttpGet("settings")]

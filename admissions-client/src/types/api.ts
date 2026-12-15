@@ -395,3 +395,20 @@ export interface SystemSettings {
   requireOcrConfirmationBeforeSubmit: boolean;
   updatedAt: string;
 }
+
+export interface ApiTokenItem {
+  id: number;
+  name: string;
+  token: string;
+  role: UserRole;
+  createdByEmail: string;
+  isRevoked: boolean;
+  lastUsedAt?: string | null;
+  createdAt: string;
+}
+
+export interface MasterTokenInfo {
+  isConfigured: boolean;
+  masterToken?: string | null;
+  headerExamples: string;
+}

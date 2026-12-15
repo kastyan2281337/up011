@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Copy, GraduationCap, KeyRound, Plus, Settings, Shield, Trash2, Users } from 'lucide-react';
+import { Building2, Copy, GraduationCap, KeyRound, Plus, Settings, Shield, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { apiClient, getStoredToken } from '../lib/apiClient';
 import { EDU_BASE_LABELS, EDU_BASIS_LABELS, EDU_FORM_LABELS, ROLE_LABELS, formatDateTime } from '../lib/formatters';
 import {
   AdminStats,
+  ApiTokenItem,
   EducationBase,
   EducationBasis,
   EducationForm,
+  MasterTokenInfo,
   Organization,
   RoleTokenItem,
   StudentGroup,
@@ -26,6 +28,9 @@ export function AdminDashboardPage() {
   const [programs, setPrograms] = useState<StudyProgram[]>([]);
   const [users, setUsers] = useState<UserManagementItem[]>([]);
   const [roleTokens, setRoleTokens] = useState<RoleTokenItem[]>([]);
+  const [apiTokens, setApiTokens] = useState<ApiTokenItem[]>([]);
+  const [masterTokenInfo, setMasterTokenInfo] = useState<MasterTokenInfo | null>(null);
+  const [newApiToken, setNewApiToken] = useState({ name: 'Внешнее API', role: 'Admin' as UserRole });
   const [newTokenRole, setNewTokenRole] = useState<UserRole>('Officer');
   const [settings, setSettings] = useState<SystemSettings | null>(null);
 
@@ -60,7 +65,7 @@ export function AdminDashboardPage() {
 
   const loadAll = async () => {
     try {
-      const [s, o, p, u, cfg, subj, grp, rTok] = await Promise.all([
+      const [s, o, p, u, cfg, subj, grp, rTok, aTok, mTok] = await Promise.all([
         apiClient.get<AdminStats>('/admin/stats'),
         apiClient.get<Organization[]>('/organizations', { includeInactive: true }),
         apiClient.get<StudyProgram[]>('/programs', { includeInactive: true }),
@@ -69,6 +74,8 @@ export function AdminDashboardPage() {
         apiClient.get<SubjectItem[]>('/subjects'),
         apiClient.get<StudentGroup[]>('/groups'),
         apiClient.get<RoleTokenItem[]>('/auth/admin/role-tokens'),
+        apiClient.get<ApiTokenItem[]>('/auth/api-tokens'),
+        apiClient.get<MasterTokenInfo>('/auth/api-tokens/master'),
       ]);
       setStats(s);
       setOrgs(o);
@@ -78,6 +85,8 @@ export function AdminDashboardPage() {
       setSubjects(subj);
       setGroups(grp);
       setRoleTokens(rTok);
+      setApiTokens(aTok);
+      setMasterTokenInfo(mTok);
       if (!newProgram.organizationId && o[0]) {
         setNewProgram((prev) => ({ ...prev, organizationId: o[0].id }));
       }
@@ -151,6 +160,43 @@ export function AdminDashboardPage() {
       setSuccess(`${label} скопирован в буфер обмена.`);
     } catch {
       setSuccess(`${label}: ${text}`);
+    }
+  };
+
+  const handleIssueApiToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    try {
+      const issued = await apiClient.post<ApiTokenItem>('/auth/api-tokens', newApiToken);
+      setSuccess(`Выпущен неистекающий API-токен ${issued.token} (роль: ${ROLE_LABELS[issued.role]}).`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось выпустить API-токен.');
+    }
+  };
+
+  const handleRevokeApiToken = async (id: number) => {
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.delete(`/auth/api-tokens/${id}`);
+      setSuccess('Неистекающий API-токен отозван.');
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось отозвать API-токен.');
+    }
+  };
+
+  const handleMakeAdmin = async (u: UserManagementItem) => {
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.post(`/admin/users/${u.id}/make-admin`, {});
+      setSuccess(`Пользователю ${u.email} выданы права администратора в 1 клик.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось выдать права администратора.');
     }
   };
 
@@ -303,7 +349,7 @@ export function AdminDashboardPage() {
           { id: 'groups', label: `Группы и специальности (${groups.length})`, icon: GraduationCap },
           { id: 'orgs', label: `Организации (${orgs.length})`, icon: Building2 },
           { id: 'users', label: `Пользователи (${users.length})`, icon: Users },
-          { id: 'tokens', label: 'Токены (24ч)', icon: KeyRound },
+          { id: 'tokens', label: 'Токены и API', icon: KeyRound },
           { id: 'settings', label: 'Настройки системы', icon: Settings },
         ].map((item) => (
           <button
@@ -837,13 +883,24 @@ export function AdminDashboardPage() {
                       </span>
                     </td>
                     <td className="py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleUserActive(u)}
-                        className="btn-secondary py-1 text-xs"
-                      >
-                        {u.isActive ? 'Отключить' : 'Включить'}
-                      </button>
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {u.role !== 'Admin' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleMakeAdmin(u)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" /> Сделать админом
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleUserActive(u)}
+                          className="btn-secondary py-1 text-xs"
+                        >
+                          {u.isActive ? 'Отключить' : 'Включить'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -855,11 +912,132 @@ export function AdminDashboardPage() {
 
       {tab === 'tokens' && (
         <div className="space-y-6">
+          <div className="card space-y-3 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Неистекающий мастер-токен (.env / ApiAuth:MasterToken)</h2>
+                <p className="text-xs text-slate-500">
+                  Никогда не истекает. Передавайте в заголовке <code>Authorization: Bearer &lt;token&gt;</code> или <code>X-Api-Key: &lt;token&gt;</code> (права Admin).
+                </p>
+              </div>
+              {masterTokenInfo?.isConfigured && masterTokenInfo.masterToken ? (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyText(masterTokenInfo.masterToken!, 'Мастер-токен API')}
+                  className="btn-primary text-xs"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Копировать мастер-токен
+                </button>
+              ) : (
+                <span className="rounded bg-amber-50 px-2.5 py-1 text-xs text-amber-700">
+                  Не задан в ApiAuth:MasterToken
+                </span>
+              )}
+            </div>
+            {masterTokenInfo?.isConfigured && masterTokenInfo.masterToken && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-800">
+                {masterTokenInfo.masterToken}
+              </div>
+            )}
+          </div>
+
+          <form onSubmit={handleIssueApiToken} className="card space-y-4 p-6">
+            <h2 className="text-base font-semibold text-slate-900">Выпустить неистекающий API-токен (БД)</h2>
+            <p className="text-xs text-slate-500">
+              Постоянный токен для подключения внешних систем и Swagger UI. Не истекает по времени и действует до явного отзыва.
+            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="w-64">
+                <label className="label-text">Название интеграции</label>
+                <input
+                  required
+                  className="input-field"
+                  value={newApiToken.name}
+                  onChange={(e) => setNewApiToken({ ...newApiToken, name: e.target.value })}
+                  placeholder="Внешнее API / Скрипт"
+                />
+              </div>
+              <div className="w-56">
+                <label className="label-text">Роль токена</label>
+                <select
+                  className="input-field"
+                  value={newApiToken.role}
+                  onChange={(e) => setNewApiToken({ ...newApiToken, role: e.target.value as UserRole })}
+                >
+                  <option value="Admin">Администратор (Admin)</option>
+                  <option value="Officer">Сотрудник комиссии (Officer)</option>
+                  <option value="Applicant">Абитуриент (Applicant)</option>
+                </select>
+              </div>
+              <button type="submit" className="btn-primary">
+                <KeyRound className="h-4 w-4" /> Выпустить бессрочный токен
+              </button>
+            </div>
+          </form>
+
+          <div className="card overflow-x-auto p-6">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">Выпущенные неистекающие API-токены</h3>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-2 pr-3">Название</th>
+                  <th className="py-2 pr-3">Токен</th>
+                  <th className="py-2 pr-3">Роль</th>
+                  <th className="py-2 pr-3">Статус</th>
+                  <th className="py-2 pr-3">Последнее использование</th>
+                  <th className="py-2 text-right">Действия</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {apiTokens.map((at) => (
+                  <tr key={at.id}>
+                    <td className="py-2.5 pr-3 font-medium text-slate-900">{at.name}</td>
+                    <td className="py-2.5 pr-3 font-mono font-semibold text-blue-700">{at.token}</td>
+                    <td className="py-2.5 pr-3">{ROLE_LABELS[at.role]}</td>
+                    <td className="py-2.5 pr-3">
+                      {at.isRevoked ? (
+                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] text-red-700">Отозван</span>
+                      ) : (
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">Активен (бессрочный)</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 text-slate-500">
+                      {at.lastUsedAt ? formatDateTime(at.lastUsedAt) : 'Ещё не использовался'}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyText(at.token, 'API-токен')}
+                          className="btn-secondary py-1 text-[11px]"
+                        >
+                          <Copy className="h-3 w-3" /> Копировать
+                        </button>
+                        {!at.isRevoked && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRevokeApiToken(at.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100"
+                          >
+                            <Trash2 className="h-3 w-3" /> Отозвать
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {apiTokens.length === 0 && (
+              <p className="py-6 text-center text-sm text-slate-500">Бессрочные API-токены ещё не выпускались.</p>
+            )}
+          </div>
+
           <div className="card flex flex-wrap items-center justify-between gap-4 p-6">
             <div>
               <h2 className="text-base font-semibold text-slate-900">Быстрый JWT-токен администратора (24 часа)</h2>
               <p className="text-xs text-slate-500">
-                Для авторизации в Swagger UI и внешних сервисах (или используйте <code>POST /api/auth/token</code> без 2FA).
+                Для авторизации в Swagger UI и внешних сервисах (или используйте <code>POST /api/auth/admin-token</code> / <code>POST /api/auth/token</code> без 2FA).
               </p>
             </div>
             <button

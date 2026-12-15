@@ -476,3 +476,24 @@ public class DormitoryRequestConfiguration : IEntityTypeConfiguration<DormitoryR
             .OnDelete(DeleteBehavior.SetNull);
     }
 }
+
+public class ApiTokenConfiguration : IEntityTypeConfiguration<ApiToken>
+{
+    public void Configure(EntityTypeBuilder<ApiToken> builder)
+    {
+        builder.ToTable("ApiTokens");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedOnAdd();
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(150);
+        builder.Property(x => x.Token).IsRequired().HasMaxLength(128);
+        builder.Property(x => x.Role).HasConversion<string>().HasMaxLength(30);
+
+        builder.HasIndex(x => x.Token).IsUnique();
+        builder.HasIndex(x => x.IsRevoked);
+
+        builder.HasOne(x => x.CreatedByUser)
+            .WithMany(u => u.CreatedApiTokens)
+            .HasForeignKey(x => x.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
