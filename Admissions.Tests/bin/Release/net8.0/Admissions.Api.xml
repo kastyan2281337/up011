@@ -24,6 +24,11 @@
             Изменение статуса активности, роли или должности пользователя.
             </summary>
         </member>
+        <member name="M:Admissions.Api.Controllers.AdminController.MakeAdmin(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Выдача прав администратора пользователю в 1 клик (активирует учётную запись и назначает роль Admin).
+            </summary>
+        </member>
         <member name="M:Admissions.Api.Controllers.AdminController.GetSettings(System.Threading.CancellationToken)">
             <summary>
             Получение текущих параметров приёмной кампании.
@@ -142,6 +147,31 @@
         <member name="M:Admissions.Api.Controllers.AuthController.ApplyRoleToken(Admissions.Application.DTOs.Auth.ApplyRoleTokenRequestDto,System.Threading.CancellationToken)">
             <summary>
             Применение выданного администратором суточного токена: присваивает пользователю роль из токена и обновляет JWT на 24 часа.
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.IssueAdminToken(Admissions.Application.DTOs.Auth.LoginRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Упрощённый вход администратора (выдаёт 24ч JWT сразу без 2FA, проверяет роль Admin).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.GetMasterApiTokenInfo">
+            <summary>
+            Получение информации о неистекающем мастер-токене из конфигурации (ApiAuth:MasterToken, только Admin).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.CreateApiToken(Admissions.Application.DTOs.Auth.CreateApiTokenRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Выпуск неистекающего API-токена (сохраняется в БД, работает в Authorization: Bearer и X-Api-Key без срока истечения).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.GetApiTokens(System.Threading.CancellationToken)">
+            <summary>
+            Список всех выпущенных неистекающих API-токенов (только администратор).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.AuthController.RevokeApiToken(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Отзыв неистекающего API-токена (после отзыва токен перестаёт приниматься).
             </summary>
         </member>
         <member name="M:Admissions.Api.Controllers.AuthController.Logout">
@@ -337,6 +367,18 @@
         <member name="M:Admissions.Api.Controllers.SubjectsController.Delete(System.Int32,System.Threading.CancellationToken)">
             <summary>
             Удаление специальности (если нет привязанных программ и групп).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.UsersController.GetAllUsers(System.Threading.CancellationToken)">
+            <summary>
+            Получение списка всех пользователей с хэшем пароля (доступно сотруднику, администратору и по неистекающему API-токену).
+            </summary>
+        </member>
+        <member name="T:Admissions.Api.Security.ApiTokenAuthenticationHandler">
+            <summary>
+            Обработчик аутентификации по неистекающему API-токену:
+            поддерживает мастер-токен из конфигурации (ApiAuth:MasterToken) и постоянные токены из таблицы ApiTokens.
+            Принимает токен как в заголовке Authorization: Bearer &lt;token&gt;, так и в X-Api-Key: &lt;token&gt;.
             </summary>
         </member>
         <member name="T:Admissions.Api.Swagger.StandardErrorResponsesOperationFilter">

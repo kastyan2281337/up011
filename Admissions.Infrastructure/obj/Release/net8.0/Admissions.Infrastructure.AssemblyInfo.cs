@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Admissions.Infrastructure")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5a99e6d40db2df432c4afb9f65951690ad2b3b90")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9697cb66ab9d333afb90df53df8022150987b80e")]
 [assembly: System.Reflection.AssemblyProductAttribute("Admissions.Infrastructure")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Admissions.Infrastructure")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

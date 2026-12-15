@@ -16,6 +16,24 @@ public class User
     public Employee? Employee { get; set; }
     public ICollection<TwoFactorCode> TwoFactorCodes { get; set; } = new List<TwoFactorCode>();
     public ICollection<RoleToken> IssuedRoleTokens { get; set; } = new List<RoleToken>();
+    public ICollection<ApiToken> CreatedApiTokens { get; set; } = new List<ApiToken>();
+}
+
+/// <summary>
+/// Неистекающий API-токен для внешних интеграций и подключения к API (Authorization: Bearer или X-Api-Key).
+/// </summary>
+public class ApiToken
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Token { get; set; } = string.Empty;
+    public UserRole Role { get; set; } = UserRole.Admin;
+    public int CreatedByUserId { get; set; }
+    public bool IsRevoked { get; set; }
+    public DateTime? LastUsedAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public User CreatedByUser { get; set; } = null!;
 }
 
 /// <summary>

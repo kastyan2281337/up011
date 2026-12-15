@@ -2,11 +2,13 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
 using Admissions.Api.Middleware;
+using Admissions.Api.Security;
 using Admissions.Api.Swagger;
 using Admissions.Application.Common;
 using Admissions.Application.Interfaces;
 using Admissions.Infrastructure;
 using Admissions.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -55,8 +57,34 @@ builder.Services.AddControllers()
 
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("Jwt:Key не задан. Настройте .env или appsettings.");
+var masterApiToken = builder.Configuration["ApiAuth:MasterToken"]?.Trim();
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+builder.Services.AddAuthentication("SmartAuth")
+    .AddPolicyScheme("SmartAuth", "JWT Bearer или постоянный API-токен", options =>
+    {
+        options.ForwardDefaultSelector = context =>
+        {
+            if (context.Request.Headers.TryGetValue(ApiTokenAuthenticationHandler.ApiKeyHeaderName, out var apiKey) &&
+                !string.IsNullOrWhiteSpace(apiKey))
+            {
+                return ApiTokenAuthenticationHandler.SchemeName;
+            }
+
+            var rawToken = ApiTokenAuthenticationHandler.ExtractRawToken(context.Request);
+            if (!string.IsNullOrWhiteSpace(rawToken))
+            {
+                if (!string.IsNullOrEmpty(masterApiToken) && string.Equals(rawToken, masterApiToken, StringComparison.Ordinal))
+                    return ApiTokenAuthenticationHandler.SchemeName;
+
+                // JWT всегда состоит из 3 сегментов, разделённых точками; неистекающие API-токены имеют формат API-... или мастер-токен.
+                if (rawToken.Count(c => c == '.') != 2)
+                    return ApiTokenAuthenticationHandler.SchemeName;
+            }
+
+            return JwtBearerDefaults.AuthenticationScheme;
+        };
+    })
+    .AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(ApiTokenAuthenticationHandler.SchemeName, _ => { })
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -125,9 +153,17 @@ builder.Services.AddSwaggerGen(c =>
         Name = "Authorization",
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
-        BearerFormat = "JWT",
+        BearerFormat = "JWT / API Token",
         In = ParameterLocation.Header,
-        Description = "Введите JWT-токен, полученный в /api/auth/login (без префикса Bearer — Swagger добавит его автоматически)."
+        Description = "Введите 24ч JWT-токен (из /api/auth/login или /api/auth/token) ИЛИ неистекающий API-токен / мастер-токен (Swagger добавит префикс Bearer автоматически)."
+    });
+
+    c.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
+    {
+        Name = ApiTokenAuthenticationHandler.ApiKeyHeaderName,
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header,
+        Description = "Неистекающий API-токен или мастер-токен из .env в заголовке X-Api-Key."
     });
 
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
@@ -136,6 +172,13 @@ builder.Services.AddSwaggerGen(c =>
             new OpenApiSecurityScheme
             {
                 Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+            },
+            Array.Empty<string>()
+        },
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "ApiKey" }
             },
             Array.Empty<string>()
         }

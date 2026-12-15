@@ -120,3 +120,36 @@ public class AuthResponseDto
     public DateTime ExpiresAt { get; set; }
     public UserSummaryDto User { get; set; } = null!;
 }
+
+public class CreateApiTokenRequestDto
+{
+    /// <summary>
+    /// Понятное название интеграции или назначения токена.
+    /// </summary>
+    [MaxLength(150)]
+    public string Name { get; set; } = "Внешнее API";
+
+    /// <summary>
+    /// Роль, с которой работает токен (по умолчанию Admin).
+    /// </summary>
+    public UserRole Role { get; set; } = UserRole.Admin;
+}
+
+public class ApiTokenDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Token { get; set; } = string.Empty;
+    public UserRole Role { get; set; }
+    public string CreatedByEmail { get; set; } = string.Empty;
+    public bool IsRevoked { get; set; }
+    public DateTime? LastUsedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class MasterTokenInfoDto
+{
+    public bool IsConfigured { get; set; }
+    public string? MasterToken { get; set; }
+    public string HeaderExamples { get; set; } = "Authorization: Bearer <token> или X-Api-Key: <token>";
+}

@@ -7,6 +7,7 @@ using Admissions.Domain.Entities;
 using Admissions.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 
 namespace Admissions.Api.Controllers;
@@ -377,6 +378,147 @@ public class AuthController : ControllerBase
             ExpiresAt = expiresAt,
             User = BuildUserSummary(user, displayName)
         });
+    }
+
+    /// <summary>
+    /// Упрощённый вход администратора (выдаёт 24ч JWT сразу без 2FA, проверяет роль Admin).
+    /// </summary>
+    [HttpPost("admin-token")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AuthResponseDto>> IssueAdminToken([FromBody] LoginRequestDto request, CancellationToken ct)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users
+            .Include(u => u.Applicant)
+            .Include(u => u.Employee)
+            .FirstOrDefaultAsync(u => u.Email == email, ct);
+
+        if (user == null || !_hasher.Verify(request.Password, user.PasswordHash))
+            throw new ApiException(401, "Неверный email или пароль.", "invalid_credentials");
+
+        if (!user.IsActive)
+            throw new ApiException(403, "Учётная запись деактивирована администратором.", "account_disabled");
+
+        if (user.Role != UserRole.Admin)
+            throw new ApiException(403, "Для получения админ-токена требуется роль Admin.", "admin_role_required");
+
+        var displayName = ResolveDisplayName(user);
+        var (token, expiresAt) = _jwt.GenerateToken(user, displayName);
+
+        return Ok(new AuthResponseDto
+        {
+            Token = token,
+            ExpiresAt = expiresAt,
+            User = BuildUserSummary(user, displayName)
+        });
+    }
+
+    /// <summary>
+    /// Получение информации о неистекающем мастер-токене из конфигурации (ApiAuth:MasterToken, только Admin).
+    /// </summary>
+    [HttpGet("api-tokens/master")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(MasterTokenInfoDto), StatusCodes.Status200OK)]
+    public ActionResult<MasterTokenInfoDto> GetMasterApiTokenInfo()
+    {
+        var master = _configuration["ApiAuth:MasterToken"]?.Trim();
+        return Ok(new MasterTokenInfoDto
+        {
+            IsConfigured = !string.IsNullOrEmpty(master),
+            MasterToken = string.IsNullOrEmpty(master) ? null : master
+        });
+    }
+
+    /// <summary>
+    /// Выпуск неистекающего API-токена (сохраняется в БД, работает в Authorization: Bearer и X-Api-Key без срока истечения).
+    /// </summary>
+    [HttpPost("api-tokens")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(ApiTokenDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ApiTokenDto>> CreateApiToken(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CreateApiTokenRequestDto? request,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        var admin = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
+            ?? throw new ApiException(401, "Пользователь не найден.", "unauthorized");
+
+        var name = string.IsNullOrWhiteSpace(request?.Name) ? "Внешнее API" : request!.Name.Trim();
+        var role = request?.Role ?? UserRole.Admin;
+        var rawToken = $"API-{Convert.ToHexString(RandomNumberGenerator.GetBytes(20))}";
+
+        var entity = new ApiToken
+        {
+            Name = name,
+            Token = rawToken,
+            Role = role,
+            CreatedByUserId = admin.Id,
+            IsRevoked = false,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _db.ApiTokens.Add(entity);
+        await _db.SaveChangesAsync(ct);
+
+        return StatusCode(StatusCodes.Status201Created, new ApiTokenDto
+        {
+            Id = entity.Id,
+            Name = entity.Name,
+            Token = entity.Token,
+            Role = entity.Role,
+            CreatedByEmail = admin.Email,
+            IsRevoked = entity.IsRevoked,
+            LastUsedAt = entity.LastUsedAt,
+            CreatedAt = entity.CreatedAt
+        });
+    }
+
+    /// <summary>
+    /// Список всех выпущенных неистекающих API-токенов (только администратор).
+    /// </summary>
+    [HttpGet("api-tokens")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(IReadOnlyList<ApiTokenDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<ApiTokenDto>>> GetApiTokens(CancellationToken ct)
+    {
+        var items = await _db.ApiTokens
+            .Include(t => t.CreatedByUser)
+            .OrderByDescending(t => t.CreatedAt)
+            .Select(t => new ApiTokenDto
+            {
+                Id = t.Id,
+                Name = t.Name,
+                Token = t.Token,
+                Role = t.Role,
+                CreatedByEmail = t.CreatedByUser.Email,
+                IsRevoked = t.IsRevoked,
+                LastUsedAt = t.LastUsedAt,
+                CreatedAt = t.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        return Ok(items);
+    }
+
+    /// <summary>
+    /// Отзыв неистекающего API-токена (после отзыва токен перестаёт приниматься).
+    /// </summary>
+    [HttpDelete("api-tokens/{id:int}")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RevokeApiToken(int id, CancellationToken ct)
+    {
+        var entity = await _db.ApiTokens.FirstOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw new ApiException(404, "API-токен не найден.", "api_token_not_found");
+
+        entity.IsRevoked = true;
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     /// <summary>

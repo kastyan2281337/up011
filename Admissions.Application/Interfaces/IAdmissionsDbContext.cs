@@ -8,6 +8,7 @@ public interface IAdmissionsDbContext
     DbSet<User> Users { get; }
     DbSet<TwoFactorCode> TwoFactorCodes { get; }
     DbSet<RoleToken> RoleTokens { get; }
+    DbSet<ApiToken> ApiTokens { get; }
     DbSet<Applicant> Applicants { get; }
     DbSet<ApplicantDocumentsData> ApplicantDocumentsData { get; }
     DbSet<DormitoryRequest> DormitoryRequests { get; }
