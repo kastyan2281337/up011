@@ -23,9 +23,10 @@
   - Ручная смена статуса заявления (AI не принимает решений о зачислении) с историей (`ApplicationHistory`);
   - Статистика приёма и конкурсные списки СПО.
 - **Администратор**:
-  - Сводная статистика по кампании и специальностям;
-  - CRUD образовательных организаций и специальностей СПО;
-  - Управление пользователями и создание сотрудников;
+  - Сводная статистика по кампании, специальностям и общежитию;
+  - CRUD образовательных организаций, специальностей СПО (`Subjects`), учебных групп (`Groups`) и программ (`Programs`);
+  - Управление пользователями, создание сотрудников, **назначение прав администратора в 1 клик** («Сделать админом»);
+  - Выпуск/отзыв **неистекающих API-токенов** (`Bearer` / `X-Api-Key`), просмотр мастер-токена и выпуск **суточных токенов ролей**;
   - Системные настройки приёмной кампании.
 
 ---
@@ -36,7 +37,7 @@
 - **Admissions.Domain** — сущности (`User`, `TwoFactorCode`, `Applicant`, `ApplicantDocumentsData`, `Employee`, `EducationalOrganization`, `Subject`, `StudentGroup`, `StudyProgram`, справочники 3НФ `EducationLevelLookup` / `StudyBase` / `EducationFormLookup` / `EducationBasisLookup`, `Application`, `ApplicationEnrollment`, `Document`, `RecognizedData`, `ApplicationHistory`, `SystemSetting`) и перечисления.
 - **Admissions.Application** — DTO с DataAnnotations для Swagger, интерфейсы (`IPasswordHasher`, `IEmailSender`, `IJwtTokenGenerator`, `IOcrService`), общие мапперы, `ApiException`, `PagedResult<T>`.
 - **Admissions.Infrastructure** — `AdmissionsDbContext` (EF Core 8 + **Pomelo.EntityFrameworkCore.MySql 8.0**, схема приведена к 3НФ), миграции EF Core для MySQL, `DbSeeder`, хэширование паролей (`Pbkdf2PasswordHasher`), 2FA-письма (`SmtpEmailSender`), JWT, `LocalFileStorageService`, OCR (`TesseractOcrService`, `ocr_runner.py` с EasyOCR/RapidOCR, `PdfTextExtractor`, `RussianDocumentFieldExtractor`, опциональный `OpenAiStructuringService`).
-- **Admissions.Api** — ASP.NET Core 8 Web API, 10 REST-контроллеров (`Auth`, `Applicants`, `Organizations`, `Subjects`, `Groups`, `Programs`, `Applications`, `Documents`, `Ocr`, `Admin`), **Swagger UI** (`/swagger`) с XML-комментариями и JWT Bearer-авторизацией, а также встроенная раздача собранного фронтенда из `wwwroot`.
+- **Admissions.Api** — ASP.NET Core 8 Web API, 13 REST-контроллеров (`Auth`, `Users`, `Students`, `Dormitory`, `Applicants`, `Organizations`, `Subjects`, `Groups`, `Programs`, `Applications`, `Documents`, `Ocr`, `Admin`), **Swagger UI** (`/swagger`) с XML-комментариями, схемами ошибок `ApiErrorResponse` и авторизацией `Bearer` + `X-Api-Key` (JWT 24ч и неистекающие API-токены), а также встроенная раздача собранного фронтенда из `wwwroot`.
 - **Admissions.Tests** — модульные и интеграционные тесты (`MSTest`) с реальной БД MySQL.
 
 ### Frontend (`admissions-client`)
@@ -125,12 +126,14 @@ docker compose up --build
 
 ---
 
-## 6. REST API, Общежитие и Swagger UI
+## 6. Документация, REST API, Общежитие и Swagger UI
 
-Подробное описание эндпоинтов, DTO-схем, кодов ошибок `ApiErrorResponse` (`400/401/403/404/409/500`), суточных токенов ролей и структуры БД: **[docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)**.
+- **Полная документация системы** (архитектура, процессы СПО, роли, БД 3НФ, бессрочные API-токены, OCR): **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**.
+- **Документация REST API** (эндпоинты, DTO-схемы, коды ошибок `ApiErrorResponse` `400/401/403/404/409/500`, суточные и бессрочные токены): **[docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)**.
 
 Все методы и DTO-схемы доступны в Swagger UI по адресу `http://localhost:5080/swagger`:
-- `/api/auth` (`register` с 2FA-кодом, `verify-2fa`, `resend-2fa`, `login` и `token` без 2FA на 24 часа, `admin/role-tokens`, `apply-role-token`, `logout`, `me`)
+- `/api/auth` (`register` с 2FA-кодом, `verify-2fa`, `resend-2fa`, `login`/`token`/`admin-token` без 2FA на 24 часа, `api-tokens` + `api-tokens/master` бессрочные токены, `admin/role-tokens`, `apply-role-token`, `logout`, `me`)
+- `/api/users` (`GET /api/users` — все пользователи с `passwordHash` для `Officer,Admin` и неистекающих API-токенов)
 - `/api/students` (`verify-dormitory`, `GET /api/students`, `GET /api/students/dormitory`, `GET /api/students/{id}/group`, `PATCH /api/students/{id}/dormitory`)
 - `/api/dormitory` (`my`, `requests`, `PATCH requests/{id}/status`)
 - `/api/applicants` (`profile`, `dashboard`)
@@ -141,7 +144,7 @@ docker compose up --build
 - `/api/applications` (`my`, `enrollments`, `POST`, `PUT`, `submit`, `DELETE`, поиск/фильтры/пагинация для комиссии, `status`, `enrollment`, `ranking`)
 - `/api/documents` (`my-library`, `upload`, `attach-existing`, `file`, `DELETE`, `verify`)
 - `/api/ocr` (`health`, `recognize`, `GET`, `confirm`)
-- `/api/admin` (`stats`, `users`, `employees`, `settings`)
+- `/api/admin` (`stats`, `users`, `employees`, `users/{id}/make-admin`, `settings`)
 
 ---
 
