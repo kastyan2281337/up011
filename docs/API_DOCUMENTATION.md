@@ -41,10 +41,26 @@ Swagger UI (интерактивная документация): `http://localh
 | `POST` | `/api/auth/resend-2fa` | `AllowAnonymous` | Повторная отправка кода подтверждения регистрации | `200`, `401` |
 | `POST` | `/api/auth/login` | `AllowAnonymous` | Прямой вход по email и паролю **без кода 2FA**; сразу выдаёт JWT на 24 часа | `200`, `400`, `401`, `403` |
 | `POST` | `/api/auth/token` | `AllowAnonymous` | Упрощённая выдача суточного (24ч) JWT-токена для админки, Swagger и интеграций (без 2FA) | `200`, `400`, `401`, `403` |
+| `POST` | `/api/auth/admin-token` | `AllowAnonymous` | Упрощённый вход администратора (выдаёт 24ч JWT без 2FA, проверяет роль `Admin`) | `200`, `401`, `403` |
+| `GET` | `/api/auth/api-tokens/master` | `Admin` | Получение статуса и значения мастер-токена из `.env` (`ApiAuth:MasterToken`) | `200`, `401`, `403` |
+| `POST` | `/api/auth/api-tokens` | `Admin` | Выпуск неистекающего API-токена в БД (`API-...`, можно с пустым телом `{}`) | `201`, `401`, `403` |
+| `GET` | `/api/auth/api-tokens` | `Admin` | Список всех неистекающих API-токенов | `200`, `401`, `403` |
+| `DELETE` | `/api/auth/api-tokens/{id}` | `Admin` | Отзыв неистекающего API-токена | `204`, `401`, `403`, `404` |
 | `POST` | `/api/auth/admin/role-tokens` | `Admin` | Выпуск суточного (24ч) токена назначения роли (`Officer`, `Admin`, `Applicant`) | `201`, `400`, `401`, `403` |
 | `GET` | `/api/auth/admin/role-tokens` | `Admin` | Список последних 50 выпущенных токенов ролей | `200`, `401`, `403` |
 | `POST` | `/api/auth/apply-role-token` | `Authorize` | Активация токена пользователем: присваивает указанную роль в БД и выдаёт обновлённый 24ч JWT | `200`, `400`, `401`, `404`, `409` |
+| `POST` | `/api/admin/users/{id}/make-admin` | `Admin` | Выдача прав администратора пользователю в 1 клик | `200`, `401`, `403`, `404` |
+| `GET` | `/api/users` | `Officer,Admin` | Список всех пользователей с `passwordHash` (доступен по JWT сотрудника/админа и по неистекающему API-токену) | `200`, `401`, `403` |
 | `GET` | `/api/auth/me` | `Authorize` | Профиль текущего авторизованного пользователя | `200`, `401`, `404` |
+
+### Неистекающий токен для API-подключения
+Поддерживаются два варианта бессрочной авторизации:
+1. **Мастер-токен из `.env` / `appsettings.json`** (`ApiAuth:MasterToken`, по умолчанию в dev: `adm-master-api-token-2026`).
+2. **Постоянные токены в БД** (`ApiTokens`, префикс `API-...`), выпускаемые в панели администратора во вкладке «Токены и API» или через `POST /api/auth/api-tokens` (могут быть отозваны через `DELETE /api/auth/api-tokens/{id}`).
+
+Оба типа неистекающих токенов можно передавать любым способом:
+- `Authorization: Bearer <token>` (работает также напрямую в кнопке **Authorize** Swagger UI);
+- `X-Api-Key: <token>`.
 
 ### Пример: выпуск и применение суточного токена роли
 1. Админ вызывает `POST /api/auth/admin/role-tokens` с `{ "targetRole": "Officer" }` → получает `{ "token": "RT-...", "expiresAt": "...+24h" }`.
@@ -112,6 +128,7 @@ Swagger UI (интерактивная документация): `http://localh
 | Таблица | Назначение | Ключевые поля |
 |---|---|---|
 | `Users` | Учётные записи | `Id`, `Email`, `PasswordHash` (`PBKDF2`), `Role`, `IsActive`, `EmailConfirmed` |
+| `ApiTokens` | Неистекающие API-токены | `Id`, `Name`, `Token`, `Role`, `CreatedByUserId`, `IsRevoked`, `LastUsedAt` |
 | `RoleTokens` | Суточные токены ролей | `Id`, `Token`, `TargetRole`, `IssuedByUserId`, `ExpiresAt`, `IsUsed`, `UsedByUserId` |
 | `TwoFactorCodes` | Коды подтверждения регистрации | `Id`, `UserId`, `ChallengeToken`, `Code`, `ExpiresAt`, `IsUsed`, `Attempts` |
 | `Applicants` | Персональные данные и статусы | `Id`, `UserId`, ФИО, контакты, **`IsStudent`**, **`LivesInDormitory`** |

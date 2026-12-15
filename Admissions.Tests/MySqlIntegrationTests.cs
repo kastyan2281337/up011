@@ -108,6 +108,16 @@ public class MySqlIntegrationTests
                 UsedAt = DateTime.UtcNow
             };
             db.RoleTokens.Add(roleToken);
+
+            var apiToken = new ApiToken
+            {
+                Name = "Интеграционный постоянный токен",
+                Token = $"API-TEST-{Guid.NewGuid():N}",
+                Role = UserRole.Admin,
+                CreatedByUserId = admin.Id,
+                IsRevoked = false
+            };
+            db.ApiTokens.Add(apiToken);
             await db.SaveChangesAsync();
 
             var testDocsData = new ApplicantDocumentsData
@@ -221,6 +231,8 @@ public class MySqlIntegrationTests
             }
             if (testUser.Id > 0)
             {
+                var ats = await db.ApiTokens.Where(at => at.Token.StartsWith("API-TEST-")).ToListAsync();
+                db.ApiTokens.RemoveRange(ats);
                 var rts = await db.RoleTokens.Where(rt => rt.UsedByUserId == testUser.Id).ToListAsync();
                 db.RoleTokens.RemoveRange(rts);
                 var u = await db.Users.FirstOrDefaultAsync(x => x.Id == testUser.Id);

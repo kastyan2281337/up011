@@ -19,6 +19,16 @@
             Назначаемая роль при использовании токена (Officer или Admin).
             </summary>
         </member>
+        <member name="P:Admissions.Application.DTOs.Auth.CreateApiTokenRequestDto.Name">
+            <summary>
+            Понятное название интеграции или назначения токена.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Auth.CreateApiTokenRequestDto.Role">
+            <summary>
+            Роль, с которой работает токен (по умолчанию Admin).
+            </summary>
+        </member>
         <member name="P:Admissions.Application.DTOs.Catalog.UpsertProgramRequestDto.SubjectId">
             <summary>
             Необязательный ID существующей специальности из справочника Subjects (если не указан — ищется/создаётся по Code и Name).

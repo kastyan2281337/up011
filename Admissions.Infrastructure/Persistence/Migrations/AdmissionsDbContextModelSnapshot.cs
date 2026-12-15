@@ -20,6 +20,51 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "8.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("Admissions.Domain.Entities.ApiToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsRevoked")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("IsRevoked");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("ApiTokens", (string)null);
+                });
+
             modelBuilder.Entity("Admissions.Domain.Entities.Applicant", b =>
                 {
                     b.Property<int>("Id")
@@ -823,6 +868,17 @@ namespace Admissions.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("Admissions.Domain.Entities.ApiToken", b =>
+                {
+                    b.HasOne("Admissions.Domain.Entities.User", "CreatedByUser")
+                        .WithMany("CreatedApiTokens")
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+                });
+
             modelBuilder.Entity("Admissions.Domain.Entities.Applicant", b =>
                 {
                     b.HasOne("Admissions.Domain.Entities.User", "User")
@@ -1242,6 +1298,8 @@ namespace Admissions.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Admissions.Domain.Entities.User", b =>
                 {
                     b.Navigation("Applicant");
+
+                    b.Navigation("CreatedApiTokens");
 
                     b.Navigation("Employee");
 
