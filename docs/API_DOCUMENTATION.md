@@ -58,9 +58,45 @@ Swagger UI (интерактивная документация): `http://localh
 1. **Мастер-токен из `.env` / `appsettings.json`** (`ApiAuth:MasterToken`, по умолчанию в dev: `adm-master-api-token-2026`).
 2. **Постоянные токены в БД** (`ApiTokens`, префикс `API-...`), выпускаемые в панели администратора во вкладке «Токены и API» или через `POST /api/auth/api-tokens` (могут быть отозваны через `DELETE /api/auth/api-tokens/{id}`).
 
-Оба типа неистекающих токенов можно передавать любым способом:
+Передавайте токен любым способом:
 - `Authorization: Bearer <token>` (работает также напрямую в кнопке **Authorize** Swagger UI);
 - `X-Api-Key: <token>`.
+
+### Получение всех пользователей с хэшем пароля (`GET /api/users`)
+- Доступ: `Officer`, `Admin` или любой неистекающий API-токен (мастер-токен / `API-...`).
+- Пример ответа `200 OK`:
+  ```json
+  [
+    {
+      "id": 1,
+      "email": "admin@admissions.local",
+      "passwordHash": "PBKDF2$100000$...",
+      "role": "Admin",
+      "isActive": true,
+      "emailConfirmed": true,
+      "createdAt": "2026-11-30T13:58:45.364666",
+      "fullName": "Сидорова Елена Владимировна",
+      "isStudent": null,
+      "livesInDormitory": null
+    }
+  ]
+  ```
+
+---
+
+## 3. Остальные модули REST API (сводка)
+
+| Контроллер | Базовый маршрут | Основные операции |
+|---|---|---|
+| `ApplicantsController` | `/api/applicants` | `GET/PUT /profile` (анкета СПО, паспорт, СНИЛС, 9/11 кл.), `GET /dashboard` |
+| `OrganizationsController` | `/api/organizations` | `GET`, `POST`, `PUT`, `DELETE` образовательных организаций |
+| `SubjectsController` | `/api/subjects` | `GET`, `POST`, `PUT`, `DELETE` специальностей (3НФ) |
+| `GroupsController` | `/api/groups` | `GET`, `POST`, `PUT`, `DELETE` учебных групп |
+| `ProgramsController` | `/api/programs` | `GET` (фильтры по организации, базе, форме, основе), `POST`, `PUT`, `DELETE` |
+| `ApplicationsController` | `/api/applications` | `GET /my`, `GET /enrollments`, `POST`, `PUT`, `POST /{id}/submit`, `DELETE`, `GET /` (поиск/фильтры/сортировка/пагинация для комиссии), `PATCH /{id}/status`, `PUT /{id}/enrollment`, `GET /ranking` |
+| `DocumentsController` | `/api/documents` | `GET /my-library`, `POST /upload`, `POST /attach-existing`, `GET /{id}/file`, `DELETE /{id}`, `PATCH /{id}/verify` |
+| `OcrController` | `/api/ocr` | `GET /health`, `POST /recognize/{documentId}`, `GET /{documentId}`, `POST /confirm/{documentId}` |
+| `AdminController` | `/api/admin` | `GET /stats`, `GET /users`, `POST /employees`, `PUT /users/{id}`, `POST /users/{id}/make-admin`, `GET/PUT /settings` |
 
 ### Пример: выпуск и применение суточного токена роли
 1. Админ вызывает `POST /api/auth/admin/role-tokens` с `{ "targetRole": "Officer" }` → получает `{ "token": "RT-...", "expiresAt": "...+24h" }`.
