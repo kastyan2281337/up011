@@ -74,31 +74,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-              <GraduationCap className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="block text-sm font-semibold leading-tight text-slate-900">
-                Электронная приёмная
-              </span>
-              <span className="block text-[11px] text-slate-500">Абитуриенты СПО (РФ)</span>
-            </div>
+    <div className="flex min-h-screen flex-col bg-[#fafafa]">
+      <header className="border-b border-gray-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <Link to="/" className="flex items-center gap-2">
+            <GraduationCap className="h-5 w-5 text-blue-600" />
+            <span className="text-sm font-semibold text-gray-900">
+              Электронная приёмная СПО
+            </span>
           </Link>
 
-          <nav className="hidden items-center gap-1 lg:flex">
+          <nav className="hidden items-center gap-2 lg:flex">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  `px-2.5 py-1 text-sm transition-colors ${
                     isActive
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'border-b-2 border-blue-600 font-medium text-blue-700'
+                      : 'text-gray-600 hover:text-gray-900'
                   }`
                 }
               >

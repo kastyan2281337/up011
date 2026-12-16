@@ -141,10 +141,16 @@ Swagger UI (интерактивная документация): `http://localh
   ```
 - Ошибки: `401`, `403` (`not_a_student`), `404` (`student_not_found`, `group_not_assigned`).
 
-### 3.3. Все студенты и студенты, проживающие в общежитии
+### 3.3. Все студенты, кандидаты и управление группой / общежитием
 - **`GET /api/students`** (`Authorize(Roles = "Officer,Admin")`) — список всех зачисленных студентов (`IsStudent == true`).
+- **`GET /api/students/candidates`** (`Authorize(Roles = "Officer,Admin")`) — все абитуриенты и студенты для зачисления/перевода в группу.
 - **`GET /api/students/dormitory`** (`Authorize(Roles = "Officer,Admin")`) — список всех студентов с `IsStudent == true && LivesInDormitory == true`.
+- **`PUT /api/students/{id}/group`** (`Authorize(Roles = "Officer,Admin")`) — прямое зачисление или перевод студента/абитуриента `{id}` в указанную учебную группу (`{ "groupId": 1, "comment": "..." }`, устанавливает `IsStudent = true`).
 - **`PATCH /api/students/{id}/dormitory`** (`Authorize(Roles = "Officer,Admin")`) — изменение флага `LivesInDormitory` (`400` если абитуриент не является студентом).
+
+### 3.4. Зачисление через контроллер учебных групп (`/api/groups`)
+- **`GET /api/groups/{id}/students`** (`Authorize(Roles = "Officer,Admin")`) — список студентов, зачисленных в группу `{id}`.
+- **`POST /api/groups/{id}/enroll`** (`Authorize(Roles = "Officer,Admin")`) — зачислить абитуриента/студента `{ "applicantId": 1, "comment": "..." }` в группу `{id}` (устанавливает `IsStudent = true`).
 
 ---
 

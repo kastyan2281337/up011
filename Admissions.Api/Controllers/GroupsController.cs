@@ -1,7 +1,11 @@
+using Admissions.Api.Extensions;
+using Admissions.Api.Services;
 using Admissions.Application.Common;
 using Admissions.Application.DTOs.Catalog;
+using Admissions.Application.DTOs.Students;
 using Admissions.Application.Interfaces;
 using Admissions.Domain.Entities;
+using Admissions.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +18,12 @@ namespace Admissions.Api.Controllers;
 public class GroupsController : ControllerBase
 {
     private readonly IAdmissionsDbContext _db;
+    private readonly GroupEnrollmentService _enrollmentService;
 
-    public GroupsController(IAdmissionsDbContext db)
+    public GroupsController(IAdmissionsDbContext db, GroupEnrollmentService enrollmentService)
     {
         _db = db;
+        _enrollmentService = enrollmentService;
     }
 
     /// <summary>
@@ -155,5 +161,66 @@ public class GroupsController : ControllerBase
         _db.Groups.Remove(entity);
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Получение списка студентов, зачисленных в указанную учебную группу.
+    /// </summary>
+    [HttpGet("{id:int}/students")]
+    [Authorize(Roles = "Officer,Admin")]
+    [ProducesResponseType(typeof(IReadOnlyList<StudentListItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<StudentListItemDto>>> GetGroupStudents(int id, CancellationToken ct)
+    {
+        var group = await _db.Groups.FirstOrDefaultAsync(g => g.Id == id, ct)
+            ?? throw new ApiException(404, "Учебная группа не найдена.", "group_not_found");
+
+        var enrollments = await _db.ApplicationEnrollments
+            .Include(e => e.Applicant).ThenInclude(a => a.User)
+            .Where(e => e.GroupId == id && e.Status == EnrollmentStatus.Enrolled)
+            .OrderBy(e => e.Applicant.LastName)
+            .ThenBy(e => e.Applicant.FirstName)
+            .ToListAsync(ct);
+
+        var students = enrollments
+            .GroupBy(e => e.ApplicantId)
+            .Select(g => g.First().Applicant)
+            .Select(a => new StudentListItemDto
+            {
+                Id = a.Id,
+                UserId = a.UserId,
+                FullName = DomainMappers.FormatFullName(a.LastName, a.FirstName, a.MiddleName, a.User.Email),
+                Email = a.User.Email,
+                Phone = a.Phone,
+                IsStudent = a.IsStudent,
+                LivesInDormitory = a.LivesInDormitory,
+                GroupId = group.Id,
+                GroupName = group.Name
+            })
+            .ToList();
+
+        return Ok(students);
+    }
+
+    /// <summary>
+    /// Зачисление или перевод абитуриента/студента в учебную группу (автоматически устанавливает IsStudent = true).
+    /// </summary>
+    [HttpPost("{id:int}/enroll")]
+    [Authorize(Roles = "Officer,Admin")]
+    [ProducesResponseType(typeof(StudentListItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<StudentListItemDto>> EnrollStudent(
+        int id,
+        [FromBody] EnrollStudentToGroupRequestDto request,
+        CancellationToken ct)
+    {
+        var dto = await _enrollmentService.EnrollApplicantToGroupAsync(
+            request.ApplicantId,
+            id,
+            User.GetUserId(),
+            User.GetDisplayName(),
+            request.Comment,
+            ct);
+        return Ok(dto);
     }
 }
