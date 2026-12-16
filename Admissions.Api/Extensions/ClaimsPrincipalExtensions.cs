@@ -21,4 +21,7 @@ public static class ClaimsPrincipalExtensions
             throw new ApiException(403, "Роль пользователя не определена.", "forbidden");
         return role;
     }
+
+    public static string GetDisplayName(this ClaimsPrincipal user) =>
+        user.FindFirstValue(ClaimTypes.Name) ?? user.FindFirstValue(ClaimTypes.Email) ?? "Сотрудник";
 }

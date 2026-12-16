@@ -8,12 +8,12 @@
     ".NETCoreApp,Version=v8.0": {
       "Admissions.Api/1.0.0": {
         "dependencies": {
-          "Admissions.Application": "1.0.0",
-          "Admissions.Infrastructure": "1.0.0",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "8.0.0",
           "Microsoft.EntityFrameworkCore.Design": "8.0.0",
+          "Pomelo.EntityFrameworkCore.MySql": "8.0.0",
           "Serilog.AspNetCore": "8.0.0",
-          "Swashbuckle.AspNetCore": "6.6.2"
+          "Swashbuckle.AspNetCore": "6.6.2",
+          "System.IdentityModel.Tokens.Jwt": "7.1.2"
         },
         "runtime": {
           "Admissions.Api.dll": {}
@@ -635,40 +635,6 @@
             "fileVersion": "7.1.2.41121"
           }
         }
-      },
-      "Admissions.Application/1.0.0": {
-        "dependencies": {
-          "Admissions.Domain": "1.0.0",
-          "Microsoft.EntityFrameworkCore": "8.0.0"
-        },
-        "runtime": {
-          "Admissions.Application.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
-        }
-      },
-      "Admissions.Domain/1.0.0": {
-        "runtime": {
-          "Admissions.Domain.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
-        }
-      },
-      "Admissions.Infrastructure/1.0.0": {
-        "dependencies": {
-          "Admissions.Application": "1.0.0",
-          "Admissions.Domain": "1.0.0",
-          "Pomelo.EntityFrameworkCore.MySql": "8.0.0",
-          "System.IdentityModel.Tokens.Jwt": "7.1.2"
-        },
-        "runtime": {
-          "Admissions.Infrastructure.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
-        }
       }
     }
   },
@@ -978,21 +944,6 @@
       "sha512": "sha512-Thhbe1peAmtSBFaV/ohtykXiZSOkx59Da44hvtWfIMFofDA3M3LaVyjstACf2rKGn4dEDR2cUpRAZ0Xs/zB+7Q==",
       "path": "system.identitymodel.tokens.jwt/7.1.2",
       "hashPath": "system.identitymodel.tokens.jwt.7.1.2.nupkg.sha512"
-    },
-    "Admissions.Application/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
-    },
-    "Admissions.Domain/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
-    },
-    "Admissions.Infrastructure/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
     }
   }
 }

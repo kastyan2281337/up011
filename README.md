@@ -33,17 +33,20 @@
 
 ## 2. Архитектура и стек технологий
 
-### Backend (.NET 8 / Clean Architecture)
-- **Admissions.Domain** — сущности (`User`, `TwoFactorCode`, `Applicant`, `ApplicantDocumentsData`, `Employee`, `EducationalOrganization`, `Subject`, `StudentGroup`, `StudyProgram`, справочники 3НФ `EducationLevelLookup` / `StudyBase` / `EducationFormLookup` / `EducationBasisLookup`, `Application`, `ApplicationEnrollment`, `Document`, `RecognizedData`, `ApplicationHistory`, `SystemSetting`) и перечисления.
-- **Admissions.Application** — DTO с DataAnnotations для Swagger, интерфейсы (`IPasswordHasher`, `IEmailSender`, `IJwtTokenGenerator`, `IOcrService`), общие мапперы, `ApiException`, `PagedResult<T>`.
-- **Admissions.Infrastructure** — `AdmissionsDbContext` (EF Core 8 + **Pomelo.EntityFrameworkCore.MySql 8.0**, схема приведена к 3НФ), миграции EF Core для MySQL, `DbSeeder`, хэширование паролей (`Pbkdf2PasswordHasher`), 2FA-письма (`SmtpEmailSender`), JWT, `LocalFileStorageService`, OCR (`TesseractOcrService`, `ocr_runner.py` с EasyOCR/RapidOCR, `PdfTextExtractor`, `RussianDocumentFieldExtractor`, опциональный `OpenAiStructuringService`).
-- **Admissions.Api** — ASP.NET Core 8 Web API, 13 REST-контроллеров (`Auth`, `Users`, `Students`, `Dormitory`, `Applicants`, `Organizations`, `Subjects`, `Groups`, `Programs`, `Applications`, `Documents`, `Ocr`, `Admin`), **Swagger UI** (`/swagger`) с XML-комментариями, схемами ошибок `ApiErrorResponse` и авторизацией `Bearer` + `X-Api-Key` (JWT 24ч и неистекающие API-токены), а также встроенная раздача собранного фронтенда из `wwwroot`.
-- **Admissions.Tests** — модульные и интеграционные тесты (`MSTest`) с реальной БД MySQL.
+### Backend (.NET 8 — единый проект `Admissions.Api`, структура по образцу `YP_API`)
+Весь backend объединён в одном проекте **`Admissions.Api`** (тесты и лишние проекты удалены):
+- **`Models/` и `Models/Dtos/`** — доменные сущности (`User`, `ApiToken`, `RoleToken`, `TwoFactorCode`, `Applicant`, `ApplicantDocumentsData`, `DormitoryRequest`, `Employee`, `EducationalOrganization`, `Subject`, `StudentGroup`, `StudyProgram`, справочники 3НФ, `Application`, `ApplicationEnrollment`, `Document`, `RecognizedData`, `ApplicationHistory`, `SystemSetting`), перечисления и DTO для Swagger UI.
+- **`Interfaces/` и `Repositories/`** — интерфейсы (`IAdmissionsDbContext`, `IRepository<T>`, `IPasswordHasher`, `IEmailSender`, `IJwtTokenGenerator`, `IOcrService`) и универсальный репозиторий `Repository<T>`.
+- **`Data/` и `Configurations/`** — `AdmissionsDbContext` (EF Core 8 + **Pomelo.EntityFrameworkCore.MySql 8.0**, схема приведена к 3НФ), Fluent API конфигурации, миграции EF Core (`Data/Migrations`) и `DbSeeder`.
+- **`Services/`** — бизнес-сервисы: `GroupEnrollmentService` (зачисление студентов в группы), `Pbkdf2PasswordHasher`, `SmtpEmailSender`, `JwtTokenGenerator`, `LocalFileStorageService`, OCR (`TesseractOcrService`, `ocr_runner.py` с EasyOCR/RapidOCR, `PdfTextExtractor`, `RussianDocumentFieldExtractor`, опциональный `OpenAiStructuringService`).
+- **`Controllers/`** — `BaseApiController` и 13 REST-контроллеров (`Auth`, `Users`, `Students`, `Dormitory`, `Applicants`, `Organizations`, `Subjects`, `Groups`, `Programs`, `Applications`, `Documents`, `Ocr`, `Admin`).
+- **`Helpers/` и `Exceptions/`** — `ApiTokenAuthenticationHandler` (бессрочные токены `Bearer` и `X-Api-Key`), `StandardErrorResponsesOperationFilter`, `DomainMappers`, `ApiErrorResponse`, `ExceptionHandlingMiddleware`.
+- **`wwwroot/`** — встроенная раздача собранного React-фронтенда.
 
 ### Frontend (`admissions-client`)
 - **React 18**, **TypeScript 5.9**, **Vite 6**, **Tailwind CSS 3**, **Lucide Icons**.
-- Светлая минималистичная тема, взаимодействие с backend исключительно через REST API (`src/lib/apiClient.ts`).
-- Готовая сборка помещена в `Admissions.Api/wwwroot`, поэтому при клонировании на новом компьютере не требуется даже запускать Node.js отдельно. *(При автономной сборке вместо скачиваемых `axios` и `react-router-dom` использованы встроенные типизированные `apiClient.ts` и `router.tsx`; в онлайн-среде при желании можно доустановить `npm install react-router-dom axios`.)*
+- Упрощённый минималистичный интерфейс в плоском светлом стиле (по типу портала госуслуг/учебного сервиса: чистый белый/светло-серый фон `#fafafa`, компактная главная страница, отсутствие теней и лишнего шума), взаимодействие с backend исключительно через REST API (`src/lib/apiClient.ts`).
+- Готовая сборка помещена в `Admissions.Api/wwwroot`, поэтому при клонировании на новом компьютере не требуется даже запускать Node.js отдельно.
 
 ### База данных
 - **MySQL 8.0 / MariaDB 10.x** (Open Server Panel), EF Core Migrations (`InitialCreate`).
@@ -99,11 +102,9 @@ Copy-Item -Path dist\* -Destination ..\Admissions.Api\wwwroot\ -Recurse -Force
 ```
 Для режима разработки фронтенда с hot-reload используйте **[start-frontend.bat](start-frontend.bat)** (`http://localhost:5173` с прокси на `:5080`).
 
-### 4.4. Применение миграций и запуск тестов из CLI
+### 4.4. Сборка проекта из CLI
 ```powershell
-dotnet restore Admissions.sln
-dotnet build Admissions.sln --no-restore
-dotnet test Admissions.sln --no-restore
+dotnet build Admissions.sln -c Release
 ```
 
 ### 4.5. Запуск в Docker
@@ -134,12 +135,12 @@ docker compose up --build
 Все методы и DTO-схемы доступны в Swagger UI по адресу `http://localhost:5080/swagger`:
 - `/api/auth` (`register` с 2FA-кодом, `verify-2fa`, `resend-2fa`, `login`/`token`/`admin-token` без 2FA на 24 часа, `api-tokens` + `api-tokens/master` бессрочные токены, `admin/role-tokens`, `apply-role-token`, `logout`, `me`)
 - `/api/users` (`GET /api/users` — все пользователи с `passwordHash` для `Officer,Admin` и неистекающих API-токенов)
-- `/api/students` (`verify-dormitory`, `GET /api/students`, `GET /api/students/dormitory`, `GET /api/students/{id}/group`, `PATCH /api/students/{id}/dormitory`)
+- `/api/students` (`verify-dormitory`, `GET /api/students`, `GET /api/students/candidates`, `GET /api/students/dormitory`, `GET /api/students/{id}/group`, `PUT /api/students/{id}/group`, `PATCH /api/students/{id}/dormitory`)
 - `/api/dormitory` (`my`, `requests`, `PATCH requests/{id}/status`)
 - `/api/applicants` (`profile`, `dashboard`)
 - `/api/organizations` (`GET`, `POST`, `PUT`, `DELETE`)
 - `/api/subjects` (`GET`, `POST`, `PUT`, `DELETE`)
-- `/api/groups` (`GET`, `POST`, `PUT`, `DELETE`)
+- `/api/groups` (`GET`, `POST`, `PUT`, `DELETE`, `GET /{id}/students`, `POST /{id}/enroll`)
 - `/api/programs` (`GET` с фильтрами, `POST`, `PUT`, `DELETE`)
 - `/api/applications` (`my`, `enrollments`, `POST`, `PUT`, `submit`, `DELETE`, поиск/фильтры/пагинация для комиссии, `status`, `enrollment`, `ranking`)
 - `/api/documents` (`my-library`, `upload`, `attach-existing`, `file`, `DELETE`, `verify`)

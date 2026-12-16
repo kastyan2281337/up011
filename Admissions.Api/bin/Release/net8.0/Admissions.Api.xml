@@ -4,6 +4,306 @@
         <name>Admissions.Api</name>
     </assembly>
     <members>
+        <member name="T:Admissions.Infrastructure.Persistence.Migrations.InitialCreate">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.InitialCreate.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.InitialCreate.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.InitialCreate.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:Admissions.Infrastructure.Persistence.Migrations.NormalizeSchemaAndTwoFactor">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.NormalizeSchemaAndTwoFactor.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.NormalizeSchemaAndTwoFactor.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.NormalizeSchemaAndTwoFactor.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:Admissions.Infrastructure.Persistence.Migrations.AddUserEmailConfirmed">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.AddUserEmailConfirmed.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.AddUserEmailConfirmed.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:Admissions.Infrastructure.Persistence.Migrations.AddDormitoryAndRoleTokens">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.AddDormitoryAndRoleTokens.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.AddDormitoryAndRoleTokens.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:Admissions.Infrastructure.Persistence.Migrations.AddApiTokens">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.AddApiTokens.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:Admissions.Infrastructure.Persistence.Migrations.AddApiTokens.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:Admissions.Infrastructure.Ocr.OpenAiStructuringService">
+            <summary>
+            Optional external AI structuring service (OpenAI). Strictly disabled unless configured AND explicitly consented by user.
+            </summary>
+        </member>
+        <member name="T:Admissions.Infrastructure.Ocr.PdfTextExtractor">
+            <summary>
+            Pure .NET PDF text-layer extractor supporting FlateDecode streams, literal/hex strings, UTF-16BE and ToUnicode CMaps.
+            </summary>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.PdfTextExtractor.StreamRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>&lt;&lt;(?&lt;dict&gt;.*?)&gt;&gt;\\s*stream\\r?\\n(?&lt;data&gt;.*?)\\r?\\n?endstream</code><br/>
+            Options:<br/>
+            <code>RegexOptions.Singleline</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match the string "&lt;&lt;".<br/>
+            ○ "dict" capture group.<br/>
+                ○ Match any character lazily any number of times.<br/>
+            ○ Match the string "&gt;&gt;".<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match the string "stream".<br/>
+            ○ Match '\r' atomically, optionally.<br/>
+            ○ Match '\n'.<br/>
+            ○ "data" capture group.<br/>
+                ○ Match any character lazily any number of times.<br/>
+            ○ Match '\r' atomically, optionally.<br/>
+            ○ Match '\n' atomically, optionally.<br/>
+            ○ Match the string "endstream".<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.PdfTextExtractor.BfCharRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>beginbfchar(.*?)endbfchar</code><br/>
+            Options:<br/>
+            <code>RegexOptions.Singleline</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match the string "beginbfchar".<br/>
+            ○ 1st capture group.<br/>
+                ○ Match any character lazily any number of times.<br/>
+            ○ Match the string "endbfchar".<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.PdfTextExtractor.BfRangeRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>beginbfrange(.*?)endbfrange</code><br/>
+            Options:<br/>
+            <code>RegexOptions.Singleline</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match the string "beginbfrange".<br/>
+            ○ 1st capture group.<br/>
+                ○ Match any character lazily any number of times.<br/>
+            ○ Match the string "endbfrange".<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.PdfTextExtractor.HexPairRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>&lt;([0-9A-Fa-f]+)&gt;\\s*&lt;([0-9A-Fa-f]+)&gt;</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match '&lt;'.<br/>
+            ○ 1st capture group.<br/>
+                ○ Match a character in the set [0-9A-Fa-f] atomically at least once.<br/>
+            ○ Match '&gt;'.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match '&lt;'.<br/>
+            ○ 2nd capture group.<br/>
+                ○ Match a character in the set [0-9A-Fa-f] atomically at least once.<br/>
+            ○ Match '&gt;'.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.PdfTextExtractor.BfRangeLineRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>&lt;([0-9A-Fa-f]+)&gt;\\s*&lt;([0-9A-Fa-f]+)&gt;\\s*&lt;([0-9A-Fa-f]+)&gt;</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match '&lt;'.<br/>
+            ○ 1st capture group.<br/>
+                ○ Match a character in the set [0-9A-Fa-f] atomically at least once.<br/>
+            ○ Match '&gt;'.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match '&lt;'.<br/>
+            ○ 2nd capture group.<br/>
+                ○ Match a character in the set [0-9A-Fa-f] atomically at least once.<br/>
+            ○ Match '&gt;'.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match '&lt;'.<br/>
+            ○ 3rd capture group.<br/>
+                ○ Match a character in the set [0-9A-Fa-f] atomically at least once.<br/>
+            ○ Match '&gt;'.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.PdfTextExtractor.BtEtRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>BT\\s+(.*?)\\s+ET</code><br/>
+            Options:<br/>
+            <code>RegexOptions.Singleline</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match the string "BT".<br/>
+            ○ Match a whitespace character greedily at least once.<br/>
+            ○ 1st capture group.<br/>
+                ○ Match any character lazily any number of times.<br/>
+            ○ Match a whitespace character atomically at least once.<br/>
+            ○ Match the string "ET".<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.PdfTextExtractor.PdfTextOpRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>\\((?&lt;lit&gt;(?:\\\\.|[^\\\\()])*)\\)\\s*(?:Tj|'|\\")|&lt;(?&lt;hex&gt;[0-9A-Fa-f\\s]+)&gt;\\s*Tj|\\[(?&lt;arr&gt;[^\\]]*)\\]\\s*TJ|T\\*</code><br/>
+            Options:<br/>
+            <code>RegexOptions.Singleline</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match with 4 alternative expressions, atomically.<br/>
+                ○ Match a sequence of expressions.<br/>
+                    ○ Match '('.<br/>
+                    ○ "lit" capture group.<br/>
+                        ○ Loop greedily any number of times.<br/>
+                            ○ Match with 2 alternative expressions.<br/>
+                                ○ Match a sequence of expressions.<br/>
+                                    ○ Match '\\'.<br/>
+                                    ○ Match any character.<br/>
+                                ○ Match a character in the set [^()\\].<br/>
+                    ○ Match ')'.<br/>
+                    ○ Match a whitespace character atomically any number of times.<br/>
+                    ○ Match with 2 alternative expressions, atomically.<br/>
+                        ○ Match the string "Tj".<br/>
+                        ○ Match a character in the set ["'].<br/>
+                ○ Match a sequence of expressions.<br/>
+                    ○ Match '&lt;'.<br/>
+                    ○ "hex" capture group.<br/>
+                        ○ Match a character in the set [0-9A-Fa-f\s] atomically at least once.<br/>
+                    ○ Match '&gt;'.<br/>
+                    ○ Match a whitespace character atomically any number of times.<br/>
+                    ○ Match the string "Tj".<br/>
+                ○ Match a sequence of expressions.<br/>
+                    ○ Match '['.<br/>
+                    ○ "arr" capture group.<br/>
+                        ○ Match a character other than ']' atomically any number of times.<br/>
+                    ○ Match ']'.<br/>
+                    ○ Match a whitespace character atomically any number of times.<br/>
+                    ○ Match the string "TJ".<br/>
+                ○ Match the string "T*".<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.PdfTextExtractor.PdfArrayItemRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>\\((?&lt;lit&gt;(?:\\\\.|[^\\\\()])*)\\)|&lt;(?&lt;hex&gt;[0-9A-Fa-f\\s]+)&gt;</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match with 2 alternative expressions, atomically.<br/>
+                ○ Match a sequence of expressions.<br/>
+                    ○ Match '('.<br/>
+                    ○ "lit" capture group.<br/>
+                        ○ Loop greedily any number of times.<br/>
+                            ○ Match with 2 alternative expressions.<br/>
+                                ○ Match a sequence of expressions.<br/>
+                                    ○ Match '\\'.<br/>
+                                    ○ Match any character other than '\n'.<br/>
+                                ○ Match a character in the set [^()\\].<br/>
+                    ○ Match ')'.<br/>
+                ○ Match a sequence of expressions.<br/>
+                    ○ Match '&lt;'.<br/>
+                    ○ "hex" capture group.<br/>
+                        ○ Match a character in the set [0-9A-Fa-f\s] atomically at least once.<br/>
+                    ○ Match '&gt;'.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.RussianDocumentFieldExtractor.SnilsRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>\\b(\\d{3})[-\\s]?(\\d{3})[-\\s]?(\\d{3})[-\\s]?(\\d{2})\\b</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ 1st capture group.<br/>
+                ○ Match a Unicode digit exactly 3 times.<br/>
+            ○ Match a character in the set [-\s] greedily, optionally.<br/>
+            ○ 2nd capture group.<br/>
+                ○ Match a Unicode digit exactly 3 times.<br/>
+            ○ Match a character in the set [-\s] greedily, optionally.<br/>
+            ○ 3rd capture group.<br/>
+                ○ Match a Unicode digit exactly 3 times.<br/>
+            ○ Match a character in the set [-\s] greedily, optionally.<br/>
+            ○ 4th capture group.<br/>
+                ○ Match a Unicode digit exactly 2 times.<br/>
+            ○ Match if at a word boundary.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.RussianDocumentFieldExtractor.PassportSeriesNumberRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>\\b(\\d{2})\\s*(\\d{2})\\s+(\\d{6})\\b</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ 1st capture group.<br/>
+                ○ Match a Unicode digit exactly 2 times.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ 2nd capture group.<br/>
+                ○ Match a Unicode digit exactly 2 times.<br/>
+            ○ Match a whitespace character atomically at least once.<br/>
+            ○ 3rd capture group.<br/>
+                ○ Match a Unicode digit exactly 6 times.<br/>
+            ○ Match if at a word boundary.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Admissions.Infrastructure.Ocr.RussianDocumentFieldExtractor.DateWithSpacesRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>\\b\\d{2}\\s*\\.\\s*\\d{2}\\s*\\.\\s*\\d{4}\\b</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match a Unicode digit exactly 2 times.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match '.'.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match a Unicode digit exactly 2 times.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match '.'.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match a Unicode digit exactly 4 times.<br/>
+            ○ Match if at a word boundary.<br/>
+            </code>
+            </remarks>
+        </member>
         <member name="M:Admissions.Api.Controllers.AdminController.GetStats(System.Threading.CancellationToken)">
             <summary>
             Получение сводной статистики приёма (включая зачисленных студентов, специальности и группы).
@@ -254,6 +554,16 @@
             Удаление учебной группы (если в ней нет зачисленных студентов).
             </summary>
         </member>
+        <member name="M:Admissions.Api.Controllers.GroupsController.GetGroupStudents(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Получение списка студентов, зачисленных в указанную учебную группу.
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.GroupsController.EnrollStudent(System.Int32,Admissions.Application.DTOs.Students.EnrollStudentToGroupRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Зачисление или перевод абитуриента/студента в учебную группу (автоматически устанавливает IsStudent = true).
+            </summary>
+        </member>
         <member name="M:Admissions.Api.Controllers.OcrController.CheckHealth(System.Threading.CancellationToken)">
             <summary>
             Проверка готовности модуля распознавания (Tesseract rus+eng, извлечение текста PDF, внешний AI).
@@ -349,6 +659,16 @@
             Ручное изменение флага проживания в общежитии (LivesInDormitory) у студента (сотрудник/админ).
             </summary>
         </member>
+        <member name="M:Admissions.Api.Controllers.StudentsController.GetAllCandidates(System.Threading.CancellationToken)">
+            <summary>
+            Получение списка всех абитуриентов и студентов (кандидатов для зачисления/перевода в учебную группу).
+            </summary>
+        </member>
+        <member name="M:Admissions.Api.Controllers.StudentsController.AssignGroup(System.Int32,Admissions.Application.DTOs.Students.AssignStudentGroupRequestDto,System.Threading.CancellationToken)">
+            <summary>
+            Прямое зачисление или перевод студента/абитуриента в выбранную учебную группу.
+            </summary>
+        </member>
         <member name="M:Admissions.Api.Controllers.SubjectsController.GetAll(System.Threading.CancellationToken)">
             <summary>
             Получение справочника специальностей (таблица Subjects для 3НФ в Programs и привязки групп).
@@ -385,6 +705,504 @@
             <summary>
             Автоматически добавляет корректные схемы ошибок ApiErrorResponse (400/401/403/500) в Swagger UI.
             </summary>
+        </member>
+        <member name="T:Admissions.Api.Services.GroupEnrollmentService">
+            <summary>
+            Сервис прямого зачисления / перевода студента или абитуриента в учебную группу.
+            </summary>
+        </member>
+        <member name="T:Admissions.Application.Common.ApiErrorResponse">
+            <summary>
+            Единая модель ответа при ошибках (400, 401, 403, 404, 409, 500) для Swagger UI и клиентов API.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Auth.LoginChallengeDto.DevCodeHint">
+            <summary>
+            Заполняется только в Dev-режиме при отключённом SMTP для удобной проверки входа.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Auth.CreateRoleTokenRequestDto.TargetRole">
+            <summary>
+            Назначаемая роль при использовании токена (Officer или Admin).
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Auth.CreateApiTokenRequestDto.Name">
+            <summary>
+            Понятное название интеграции или назначения токена.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Auth.CreateApiTokenRequestDto.Role">
+            <summary>
+            Роль, с которой работает токен (по умолчанию Admin).
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Catalog.UpsertProgramRequestDto.SubjectId">
+            <summary>
+            Необязательный ID существующей специальности из справочника Subjects (если не указан — ищется/создаётся по Code и Name).
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Ocr.RunOcrRequestDto.Engine">
+            <summary>
+            Движок распознавания: auto, tesseract, paddleocr, easyocr.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Ocr.RunOcrRequestDto.AllowExternalAiConsent">
+            <summary>
+            Явное согласие абитуриента на передачу извлечённого текста во внешний AI API (OpenAI), если он настроен администратором.
+            </summary>
+        </member>
+        <member name="P:Admissions.Application.DTOs.Ocr.ConfirmRecognizedDataRequestDto.ApplyToProfile">
+            <summary>
+            Автоматически подставить подтверждённые поля в профиль/анкету абитуриента.
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.Subject">
+            <summary>
+            Специальность (Subject) для 3НФ в Programs и привязки учебных групп.
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.StudentGroup">
+            <summary>
+            Учебная группа (название/код группы, специальность, год образования, курс).
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.EducationLevelLookup">
+            <summary>
+            Справочник уровней образования (СПО и т.д.) для 3НФ в Programs.
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.StudyBase">
+            <summary>
+            Справочник базы образования (9 или 11 классов) для 3НФ.
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.EducationFormLookup">
+            <summary>
+            Справочник форм обучения (очная, очно-заочная, заочная) для 3НФ.
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.EducationBasisLookup">
+            <summary>
+            Справочник основ обучения (бюджет, платное) для 3НФ.
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.StudyProgram">
+            <summary>
+            Образовательная программа приёма в строгой 3НФ (ссылается на Subject, Organization и справочники).
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.ApplicationEnrollment">
+            <summary>
+            Таблица статусов заявлений и зачисления абитуриента (Абитуриент, Программа, Статус: Подано/Принято/Отказ/Поступил, Группа).
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.ApiToken">
+            <summary>
+            Неистекающий API-токен для внешних интеграций и подключения к API (Authorization: Bearer или X-Api-Key).
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.RoleToken">
+            <summary>
+            Суточный токен назначения роли, выдаваемый администратором.
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.DormitoryRequest">
+            <summary>
+            Заявка на получение места в общежитии.
+            </summary>
+        </member>
+        <member name="T:Admissions.Domain.Entities.ApplicantDocumentsData">
+            <summary>
+            Вынесенные паспортные данные, СНИЛС, аттестат и база образования (9/11 классов) абитуриента (1:1 к Applicants).
+            </summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.StreamRegex_0">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the StreamRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.StreamRegex_0.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StreamRegex_0.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.StreamRegex_0.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StreamRegex_0.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.StreamRegex_0.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StreamRegex_0.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StreamRegex_0.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StreamRegex_0.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfCharRegex_1">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the BfCharRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.BfCharRegex_1.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfCharRegex_1.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfCharRegex_1.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfCharRegex_1.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfCharRegex_1.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfCharRegex_1.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfCharRegex_1.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfCharRegex_1.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfRangeRegex_2">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the BfRangeRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.BfRangeRegex_2.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeRegex_2.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfRangeRegex_2.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeRegex_2.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfRangeRegex_2.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeRegex_2.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeRegex_2.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeRegex_2.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.HexPairRegex_3">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the HexPairRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.HexPairRegex_3.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HexPairRegex_3.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.HexPairRegex_3.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HexPairRegex_3.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.HexPairRegex_3.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HexPairRegex_3.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HexPairRegex_3.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HexPairRegex_3.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the BfRangeLineRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BfRangeLineRegex_4.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BtEtRegex_5">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the BtEtRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.BtEtRegex_5.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BtEtRegex_5.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BtEtRegex_5.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BtEtRegex_5.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BtEtRegex_5.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BtEtRegex_5.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BtEtRegex_5.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BtEtRegex_5.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the PdfTextOpRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfTextOpRegex_6.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the PdfArrayItemRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PdfArrayItemRegex_7.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SnilsRegex_8">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the SnilsRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.SnilsRegex_8.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SnilsRegex_8.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SnilsRegex_8.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SnilsRegex_8.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SnilsRegex_8.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SnilsRegex_8.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SnilsRegex_8.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SnilsRegex_8.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the PassportSeriesNumberRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PassportSeriesNumberRegex_9.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the DateWithSpacesRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.DateWithSpacesRegex_10.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Utilities">
+            <summary>Helper methods used by generated <see cref="T:System.Text.RegularExpressions.Regex"/>-derived implementations.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_defaultTimeout">
+            <summary>Default timeout value set in <see cref="T:System.AppContext"/>, or <see cref="F:System.Text.RegularExpressions.Regex.InfiniteMatchTimeout"/> if none was set.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_hasTimeout">
+            <summary>Whether <see cref="F:System.Text.RegularExpressions.Generated.Utilities.s_defaultTimeout"/> is non-infinite.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IndexOfAnyDigit(System.ReadOnlySpan{System.Char})">
+            <summary>Finds the next index of any character that matches a Unicode digit.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IsBoundary(System.ReadOnlySpan{System.Char},System.Int32)">
+            <summary>Determines whether the specified index is a boundary.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IsWordChar(System.Char)">
+            <summary>Determines whether the character is part of the [\w] set.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.StackPop(System.Int32[],System.Int32@,System.Int32@,System.Int32@)">
+            <summary>Pops 2 values from the backtracking stack.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.StackPush(System.Int32[]@,System.Int32@,System.Int32,System.Int32)">
+            <summary>Pushes 2 values onto the backtracking stack.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.StackPush(System.Int32[]@,System.Int32@,System.Int32,System.Int32,System.Int32)">
+            <summary>Pushes 3 values onto the backtracking stack.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_asciiExceptDigits">
+            <summary>Supports searching for characters in or not in "\0\u0001\u0002\u0003\u0004\u0005\u0006\a\b\t\n\v\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&amp;'()*+,-./:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u007f".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_asciiHexDigits">
+            <summary>Supports searching for characters in or not in "0123456789ABCDEFabcdef".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_ascii_100100000100800000000">
+            <summary>Supports searching for characters in or not in "(&lt;T[".</summary>
         </member>
     </members>
 </doc>

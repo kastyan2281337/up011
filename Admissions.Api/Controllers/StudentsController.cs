@@ -1,3 +1,5 @@
+using Admissions.Api.Extensions;
+using Admissions.Api.Services;
 using Admissions.Application.Common;
 using Admissions.Application.DTOs.Students;
 using Admissions.Application.Interfaces;
@@ -15,11 +17,13 @@ public class StudentsController : ControllerBase
 {
     private readonly IAdmissionsDbContext _db;
     private readonly IPasswordHasher _hasher;
+    private readonly GroupEnrollmentService _enrollmentService;
 
-    public StudentsController(IAdmissionsDbContext db, IPasswordHasher hasher)
+    public StudentsController(IAdmissionsDbContext db, IPasswordHasher hasher, GroupEnrollmentService enrollmentService)
     {
         _db = db;
         _hasher = hasher;
+        _enrollmentService = enrollmentService;
     }
 
     /// <summary>
@@ -173,12 +177,51 @@ public class StudentsController : ControllerBase
         });
     }
 
-    private async Task<IReadOnlyList<StudentListItemDto>> LoadStudentsAsync(bool dormitoryOnly, CancellationToken ct)
+    /// <summary>
+    /// Получение списка всех абитуриентов и студентов (кандидатов для зачисления/перевода в учебную группу).
+    /// </summary>
+    [HttpGet("candidates")]
+    [Authorize(Roles = "Officer,Admin")]
+    [ProducesResponseType(typeof(IReadOnlyList<StudentListItemDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<StudentListItemDto>>> GetAllCandidates(CancellationToken ct)
+    {
+        return Ok(await LoadApplicantsAsync(studentsOnly: false, dormitoryOnly: false, ct));
+    }
+
+    /// <summary>
+    /// Прямое зачисление или перевод студента/абитуриента в выбранную учебную группу.
+    /// </summary>
+    [HttpPut("{id:int}/group")]
+    [Authorize(Roles = "Officer,Admin")]
+    [ProducesResponseType(typeof(StudentListItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<StudentListItemDto>> AssignGroup(
+        int id,
+        [FromBody] AssignStudentGroupRequestDto request,
+        CancellationToken ct)
+    {
+        var dto = await _enrollmentService.EnrollApplicantToGroupAsync(
+            id,
+            request.GroupId,
+            User.GetUserId(),
+            User.GetDisplayName(),
+            request.Comment,
+            ct);
+        return Ok(dto);
+    }
+
+    private Task<IReadOnlyList<StudentListItemDto>> LoadStudentsAsync(bool dormitoryOnly, CancellationToken ct) =>
+        LoadApplicantsAsync(studentsOnly: true, dormitoryOnly, ct);
+
+    private async Task<IReadOnlyList<StudentListItemDto>> LoadApplicantsAsync(bool studentsOnly, bool dormitoryOnly, CancellationToken ct)
     {
         var query = _db.Applicants
             .Include(a => a.User)
             .Include(a => a.Enrollments).ThenInclude(e => e.Group)
-            .Where(a => a.IsStudent);
+            .AsQueryable();
+
+        if (studentsOnly)
+            query = query.Where(a => a.IsStudent);
 
         if (dormitoryOnly)
             query = query.Where(a => a.LivesInDormitory);
