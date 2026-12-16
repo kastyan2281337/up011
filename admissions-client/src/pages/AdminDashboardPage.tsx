@@ -12,6 +12,7 @@ import {
   Organization,
   RoleTokenItem,
   StudentGroup,
+  StudentListItem,
   StudyProgram,
   SubjectItem,
   SystemSettings,
@@ -36,6 +37,8 @@ export function AdminDashboardPage() {
 
   const [newSubject, setNewSubject] = useState({ code: '', name: '' });
   const [newGroup, setNewGroup] = useState({ name: '', subjectId: 0, admissionYear: 2026, course: 1 });
+  const [candidates, setCandidates] = useState<StudentListItem[]>([]);
+  const [enrollForm, setEnrollForm] = useState({ applicantId: 0, groupId: 0 });
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -65,7 +68,7 @@ export function AdminDashboardPage() {
 
   const loadAll = async () => {
     try {
-      const [s, o, p, u, cfg, subj, grp, rTok, aTok, mTok] = await Promise.all([
+      const [s, o, p, u, cfg, subj, grp, rTok, aTok, mTok, cand] = await Promise.all([
         apiClient.get<AdminStats>('/admin/stats'),
         apiClient.get<Organization[]>('/organizations', { includeInactive: true }),
         apiClient.get<StudyProgram[]>('/programs', { includeInactive: true }),
@@ -76,6 +79,7 @@ export function AdminDashboardPage() {
         apiClient.get<RoleTokenItem[]>('/auth/admin/role-tokens'),
         apiClient.get<ApiTokenItem[]>('/auth/api-tokens'),
         apiClient.get<MasterTokenInfo>('/auth/api-tokens/master'),
+        apiClient.get<StudentListItem[]>('/students/candidates'),
       ]);
       setStats(s);
       setOrgs(o);
@@ -87,12 +91,17 @@ export function AdminDashboardPage() {
       setRoleTokens(rTok);
       setApiTokens(aTok);
       setMasterTokenInfo(mTok);
+      setCandidates(cand);
       if (!newProgram.organizationId && o[0]) {
         setNewProgram((prev) => ({ ...prev, organizationId: o[0].id }));
       }
       if (!newGroup.subjectId && subj[0]) {
         setNewGroup((prev) => ({ ...prev, subjectId: subj[0].id }));
       }
+      setEnrollForm((prev) => ({
+        applicantId: prev.applicantId || cand[0]?.id || 0,
+        groupId: prev.groupId || grp[0]?.id || 0,
+      }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки админ-панели.');
     }
@@ -138,6 +147,22 @@ export function AdminDashboardPage() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить группу.');
+    }
+  };
+
+  const handleEnrollToGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!enrollForm.applicantId || !enrollForm.groupId) return;
+    setError(null);
+    setSuccess(null);
+    try {
+      const enrolled = await apiClient.post<StudentListItem>(`/groups/${enrollForm.groupId}/enroll`, {
+        applicantId: enrollForm.applicantId,
+      });
+      setSuccess(`${enrolled.fullName} зачислен(а) в группу ${enrolled.groupName ?? ''}.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось зачислить в группу.');
     }
   };
 
@@ -697,6 +722,41 @@ export function AdminDashboardPage() {
             <button type="submit" className="btn-primary">
               <Plus className="h-4 w-4" /> Создать группу
             </button>
+          </form>
+
+          <form onSubmit={handleEnrollToGroup} className="card space-y-4 p-6">
+            <h2 className="text-base font-semibold text-slate-900">Зачислить студента / абитуриента в группу</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <select
+                required
+                className="input-field"
+                value={enrollForm.applicantId || ''}
+                onChange={(e) => setEnrollForm({ ...enrollForm, applicantId: Number(e.target.value) })}
+              >
+                <option value="">Выберите абитуриента / студента...</option>
+                {candidates.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.fullName} ({c.isStudent ? `Студент, гр. ${c.groupName ?? 'нет'}` : 'Абитуриент'})
+                  </option>
+                ))}
+              </select>
+              <select
+                required
+                className="input-field"
+                value={enrollForm.groupId || ''}
+                onChange={(e) => setEnrollForm({ ...enrollForm, groupId: Number(e.target.value) })}
+              >
+                <option value="">Выберите группу...</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} — {g.subjectCode} ({g.course} курс)
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="btn-primary">
+                Зачислить в группу
+              </button>
+            </div>
           </form>
 
           <div className="card overflow-x-auto p-6">

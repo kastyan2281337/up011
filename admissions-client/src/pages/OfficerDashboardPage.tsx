@@ -33,6 +33,9 @@ export function OfficerDashboardPage() {
   const [enrollments, setEnrollments] = useState<ApplicationEnrollmentItem[]>([]);
   const [dormRequests, setDormRequests] = useState<DormitoryRequestItem[]>([]);
   const [students, setStudents] = useState<StudentListItem[]>([]);
+  const [candidates, setCandidates] = useState<StudentListItem[]>([]);
+  const [enrollTarget, setEnrollTarget] = useState({ applicantId: 0, groupId: 0, comment: '' });
+  const [enrollSuccess, setEnrollSuccess] = useState<string | null>(null);
   const [dormOnlyFilter, setDormOnlyFilter] = useState(false);
   const [enrollmentGroupChoice, setEnrollmentGroupChoice] = useState<Record<number, number>>({});
   const [paged, setPaged] = useState<PagedResult<ApplicationListItem> | null>(null);
@@ -73,10 +76,42 @@ export function OfficerDashboardPage() {
 
   const loadEnrollments = async () => {
     try {
-      const list = await apiClient.get<ApplicationEnrollmentItem[]>('/applications/enrollments');
+      const [list, cand] = await Promise.all([
+        apiClient.get<ApplicationEnrollmentItem[]>('/applications/enrollments'),
+        apiClient.get<StudentListItem[]>('/students/candidates'),
+      ]);
       setEnrollments(list);
+      setCandidates(cand);
+      setEnrollTarget((prev) => ({
+        applicantId: prev.applicantId || cand[0]?.id || 0,
+        groupId: prev.groupId || groups[0]?.id || 0,
+        comment: prev.comment,
+      }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки таблицы зачислений.');
+    }
+  };
+
+  const handleDirectGroupEnroll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!enrollTarget.applicantId || !enrollTarget.groupId) return;
+    setError(null);
+    setEnrollSuccess(null);
+    try {
+      const enrolled = await apiClient.post<StudentListItem>(`/groups/${enrollTarget.groupId}/enroll`, {
+        applicantId: enrollTarget.applicantId,
+        comment: enrollTarget.comment || undefined,
+      });
+      setEnrollSuccess(`Студент ${enrolled.fullName} зачислен в группу ${enrolled.groupName ?? ''}.`);
+      setEnrollTarget((prev) => ({ ...prev, comment: '' }));
+      await Promise.all([
+        loadEnrollments(),
+        loadApplications(),
+        apiClient.get<StudentGroup[]>('/groups').then(setGroups),
+        apiClient.get<AdminStats>('/admin/stats').then(setStats),
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось зачислить студента в группу.');
     }
   };
 
@@ -402,7 +437,51 @@ export function OfficerDashboardPage() {
           )}
         </div>
       ) : tab === 'enrollments' ? (
-        <div className="card p-6 space-y-4">
+        <div className="space-y-4">
+          <form onSubmit={handleDirectGroupEnroll} className="card space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Прямое зачисление / перевод студента в учебную группу</h2>
+              <span className="text-xs text-slate-500">Автоматически присваивает статус «Студент» и привязывает группу</span>
+            </div>
+            {enrollSuccess && (
+              <div className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                {enrollSuccess}
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-4">
+              <select
+                required
+                className="input-field sm:col-span-2"
+                value={enrollTarget.applicantId || ''}
+                onChange={(e) => setEnrollTarget({ ...enrollTarget, applicantId: Number(e.target.value) })}
+              >
+                <option value="">Выберите абитуриента или студента...</option>
+                {candidates.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.fullName} ({c.isStudent ? `Студент, гр. ${c.groupName ?? 'нет'}` : 'Абитуриент'})
+                  </option>
+                ))}
+              </select>
+              <select
+                required
+                className="input-field"
+                value={enrollTarget.groupId || ''}
+                onChange={(e) => setEnrollTarget({ ...enrollTarget, groupId: Number(e.target.value) })}
+              >
+                <option value="">Выберите группу...</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} — {g.subjectCode} ({g.course} курс)
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="btn-primary text-xs">
+                Зачислить в группу
+              </button>
+            </div>
+          </form>
+
+          <div className="card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <GraduationCap className="h-5 w-5 text-indigo-600" />
@@ -517,6 +596,7 @@ export function OfficerDashboardPage() {
               <p className="py-8 text-center text-sm text-slate-500">Записей о поданных заявлениях пока нет.</p>
             )}
           </div>
+        </div>
         </div>
       ) : tab === 'dormitory' ? (
         <div className="space-y-6">

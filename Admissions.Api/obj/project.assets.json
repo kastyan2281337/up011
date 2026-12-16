@@ -1337,49 +1337,6 @@
         "build": {
           "buildTransitive/netcoreapp3.1/_._": {}
         }
-      },
-      "Admissions.Application/1.0.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v8.0",
-        "dependencies": {
-          "Admissions.Domain": "1.0.0",
-          "Microsoft.EntityFrameworkCore": "8.0.0"
-        },
-        "compile": {
-          "bin/placeholder/Admissions.Application.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/Admissions.Application.dll": {}
-        }
-      },
-      "Admissions.Domain/1.0.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v8.0",
-        "compile": {
-          "bin/placeholder/Admissions.Domain.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/Admissions.Domain.dll": {}
-        }
-      },
-      "Admissions.Infrastructure/1.0.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v8.0",
-        "dependencies": {
-          "Admissions.Application": "1.0.0",
-          "Admissions.Domain": "1.0.0",
-          "Pomelo.EntityFrameworkCore.MySql": "8.0.0",
-          "System.IdentityModel.Tokens.Jwt": "7.1.2"
-        },
-        "compile": {
-          "bin/placeholder/Admissions.Infrastructure.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/Admissions.Infrastructure.dll": {}
-        },
-        "frameworkReferences": [
-          "Microsoft.AspNetCore.App"
-        ]
       }
     }
   },
@@ -3676,31 +3633,16 @@
         "system.threading.channels.nuspec",
         "useSharedDesignerContext.txt"
       ]
-    },
-    "Admissions.Application/1.0.0": {
-      "type": "project",
-      "path": "../Admissions.Application/Admissions.Application.csproj",
-      "msbuildProject": "../Admissions.Application/Admissions.Application.csproj"
-    },
-    "Admissions.Domain/1.0.0": {
-      "type": "project",
-      "path": "../Admissions.Domain/Admissions.Domain.csproj",
-      "msbuildProject": "../Admissions.Domain/Admissions.Domain.csproj"
-    },
-    "Admissions.Infrastructure/1.0.0": {
-      "type": "project",
-      "path": "../Admissions.Infrastructure/Admissions.Infrastructure.csproj",
-      "msbuildProject": "../Admissions.Infrastructure/Admissions.Infrastructure.csproj"
     }
   },
   "projectFileDependencyGroups": {
     "net8.0": [
-      "Admissions.Application >= 1.0.0",
-      "Admissions.Infrastructure >= 1.0.0",
       "Microsoft.AspNetCore.Authentication.JwtBearer >= 8.0.0",
       "Microsoft.EntityFrameworkCore.Design >= 8.0.0",
+      "Pomelo.EntityFrameworkCore.MySql >= 8.0.0",
       "Serilog.AspNetCore >= 8.0.0",
-      "Swashbuckle.AspNetCore >= 6.6.2"
+      "Swashbuckle.AspNetCore >= 6.6.2",
+      "System.IdentityModel.Tokens.Jwt >= 7.1.2"
     ]
   },
   "packageFolders": {
@@ -3728,20 +3670,12 @@
         "net8.0"
       ],
       "sources": {
-        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
-        "https://api.nuget.org/v3/index.json": {}
+        "C:\\Users\\kiska\\.nuget\\packages": {}
       },
       "frameworks": {
         "net8.0": {
           "targetAlias": "net8.0",
-          "projectReferences": {
-            "D:\\antigravity\\up01\\Admissions.Application\\Admissions.Application.csproj": {
-              "projectPath": "D:\\antigravity\\up01\\Admissions.Application\\Admissions.Application.csproj"
-            },
-            "D:\\antigravity\\up01\\Admissions.Infrastructure\\Admissions.Infrastructure.csproj": {
-              "projectPath": "D:\\antigravity\\up01\\Admissions.Infrastructure\\Admissions.Infrastructure.csproj"
-            }
-          }
+          "projectReferences": {}
         }
       },
       "warningProperties": {
@@ -3770,6 +3704,10 @@
             "target": "Package",
             "version": "[8.0.0, )"
           },
+          "Pomelo.EntityFrameworkCore.MySql": {
+            "target": "Package",
+            "version": "[8.0.0, )"
+          },
           "Serilog.AspNetCore": {
             "target": "Package",
             "version": "[8.0.0, )"
@@ -3777,6 +3715,10 @@
           "Swashbuckle.AspNetCore": {
             "target": "Package",
             "version": "[6.6.2, )"
+          },
+          "System.IdentityModel.Tokens.Jwt": {
+            "target": "Package",
+            "version": "[7.1.2, )"
           }
         },
         "imports": [
