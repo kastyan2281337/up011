@@ -94,6 +94,39 @@ public class StudentsController : ControllerBase
     }
 
     /// <summary>
+    /// Получение ФИО студента по ID (абитуриента с флагом IsStudent = true).
+    /// </summary>
+    [HttpGet("{id:int}/full-name")]
+    [Authorize(Roles = "Officer,Admin")]
+    [ProducesResponseType(typeof(StudentFullNameDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<StudentFullNameDto>> GetStudentFullName(int id, CancellationToken ct)
+    {
+        var applicant = await _db.Applicants
+            .Include(a => a.User)
+            .FirstOrDefaultAsync(a => a.Id == id, ct)
+            ?? throw new ApiException(404, "Студент / абитуриент с указанным ID не найден.", "student_not_found");
+
+        if (!applicant.IsStudent)
+            throw new ApiException(403, "Абитуриент ещё не зачислен в студенты (IsStudent = false).", "not_a_student");
+
+        return Ok(new StudentFullNameDto
+        {
+            Id = applicant.Id,
+            LastName = applicant.LastName,
+            FirstName = applicant.FirstName,
+            MiddleName = applicant.MiddleName,
+            FullName = DomainMappers.FormatFullName(
+                applicant.LastName,
+                applicant.FirstName,
+                applicant.MiddleName,
+                applicant.User.Email)
+        });
+    }
+
+    /// <summary>
     /// Получение ID и названия учебной группы по ID студента (абитуриента с флагом IsStudent = true).
     /// </summary>
     [HttpGet("{id:int}/group")]

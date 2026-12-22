@@ -31,6 +31,15 @@ public class StudentGroupLookupDto
     public int Course { get; set; }
 }
 
+public class StudentFullNameDto
+{
+    public int Id { get; set; }
+    public string? LastName { get; set; }
+    public string? FirstName { get; set; }
+    public string? MiddleName { get; set; }
+    public string FullName { get; set; } = string.Empty;
+}
+
 public class StudentListItemDto
 {
     public int Id { get; set; }
