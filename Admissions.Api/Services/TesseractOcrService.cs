@@ -52,7 +52,7 @@ public class TesseractOcrService : IOcrService
 
         var normalizedEngine = (engine ?? "auto").Trim().ToLowerInvariant();
 
-        if (normalizedEngine == "paddleocr" || normalizedEngine == "easyocr")
+        if (normalizedEngine == "hybrid" || normalizedEngine == "paddleocr" || normalizedEngine == "easyocr")
         {
             return await RunPythonOcrAsync(absoluteFilePath, normalizedEngine, cancellationToken);
         }
@@ -60,10 +60,12 @@ public class TesseractOcrService : IOcrService
         if (normalizedEngine == "auto")
         {
             var pyProbe = await ProbePythonOcrAsync(cancellationToken);
-            if (pyProbe.HasPaddle)
-                return await RunPythonOcrAsync(absoluteFilePath, "paddleocr", cancellationToken);
+            if (pyProbe.HasHybrid)
+                return await RunPythonOcrAsync(absoluteFilePath, "hybrid", cancellationToken);
             if (pyProbe.HasEasyOcr)
                 return await RunPythonOcrAsync(absoluteFilePath, "easyocr", cancellationToken);
+            if (pyProbe.HasPaddle)
+                return await RunPythonOcrAsync(absoluteFilePath, "paddleocr", cancellationToken);
         }
 
         return await RunTesseractAsync(absoluteFilePath, cancellationToken);
@@ -87,6 +89,7 @@ public class TesseractOcrService : IOcrService
             PdfTextExtractionAvailable = true,
             ExternalOpenAiConfigured = _externalAi.IsConfigured,
             DiagnosticMessage =
+                $"Hybrid (PP-OCRv6 + EasyOCR): {(pyProbe.HasHybrid ? "готов (офлайн)" : "не установлен")} | " +
                 $"Tesseract: {(probe.Available ? $"{probe.Version} (rus={(probe.HasRus ? "да" : "нет")})" : "нет")} | " +
                 $"PaddleOCR: {(pyProbe.HasPaddle ? "готов" : "не установлен")} | " +
                 $"EasyOCR: {(pyProbe.HasEasyOcr ? "готов" : "не установлен")}.",
@@ -234,34 +237,35 @@ public class TesseractOcrService : IOcrService
             $"Ошибка запуска {engine} (код {code}): {(string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim()}");
     }
 
-    private async Task<(bool PythonAvailable, bool HasPaddle, bool HasEasyOcr)> ProbePythonOcrAsync(CancellationToken cancellationToken)
+    private async Task<(bool PythonAvailable, bool HasHybrid, bool HasPaddle, bool HasEasyOcr)> ProbePythonOcrAsync(CancellationToken cancellationToken)
     {
         var pythonExe = await ResolvePythonPathAsync(cancellationToken);
         if (pythonExe == null)
-            return (false, false, false);
+            return (false, false, false, false);
 
         var scriptPath = ResolveRunnerScriptPath();
         if (!File.Exists(scriptPath))
-            return (true, false, false);
+            return (true, false, false, false);
 
         try
         {
             var extraEnv = BuildPythonOcrEnvironment();
             var (code, stdout, _) = await RunProcessAsync(pythonExe, $"\"{scriptPath}\" --check", cancellationToken, extraEnv);
-            if (code != 0) return (true, false, false);
+            if (code != 0) return (true, false, false, false);
 
             var line = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim();
-            if (string.IsNullOrWhiteSpace(line)) return (true, false, false);
+            if (string.IsNullOrWhiteSpace(line)) return (true, false, false, false);
 
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
+            var hasHybrid = root.TryGetProperty("hybrid", out var h) && h.GetBoolean();
             var hasPaddle = root.TryGetProperty("paddle", out var p) && p.GetBoolean();
             var hasEasy = root.TryGetProperty("easyocr", out var e) && e.GetBoolean();
-            return (true, hasPaddle, hasEasy);
+            return (true, hasHybrid, hasPaddle, hasEasy);
         }
         catch
         {
-            return (true, false, false);
+            return (true, false, false, false);
         }
     }
 
@@ -279,13 +283,18 @@ public class TesseractOcrService : IOcrService
     private Dictionary<string, string>? BuildPythonOcrEnvironment()
     {
         var modelsDir = _configuration["Ocr:ModelsDir"]?.Trim();
-        if (string.IsNullOrWhiteSpace(modelsDir))
+        if (string.IsNullOrWhiteSpace(modelsDir) || !Directory.Exists(modelsDir))
         {
-            var localModels = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", ".ocr-env", "models"));
-            if (Directory.Exists(Path.GetDirectoryName(localModels)!))
-                modelsDir = localModels;
-            else if (Directory.Exists(@"D:\"))
-                modelsDir = @"D:\antigravity\up01\.ocr-env\models";
+            if (Directory.Exists(@"Z:\agdownloads\ocr_models"))
+                modelsDir = @"Z:\agdownloads\ocr_models";
+            else
+            {
+                var localModels = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", ".ocr-env", "models"));
+                if (Directory.Exists(Path.GetDirectoryName(localModels)!))
+                    modelsDir = localModels;
+                else if (Directory.Exists(@"D:\"))
+                    modelsDir = @"D:\antigravity\up01\.ocr-env\models";
+            }
         }
 
         if (string.IsNullOrWhiteSpace(modelsDir))

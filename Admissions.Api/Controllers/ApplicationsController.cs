@@ -667,14 +667,8 @@ public class ApplicationsController : ControllerBase
         if (missing.Count > 0)
             throw new ApiException(400, $"Заполните обязательные поля анкеты перед отправкой: {string.Join(", ", missing)}.", "incomplete_profile");
 
-        var hasPassport = app.Documents.Any(doc => doc.DocumentType == DocumentType.Passport);
-        var hasCertificate = app.Documents.Any(doc => doc.DocumentType == DocumentType.Certificate);
-        if (!hasPassport || !hasCertificate)
-            throw new ApiException(400, "Перед отправкой необходимо прикрепить скан/PDF паспорта и аттестата.", "missing_required_documents");
-
-        if (app.Program.RequiresMedicalCertificate && !app.Documents.Any(doc => doc.DocumentType == DocumentType.Medical086u))
-            throw new ApiException(400, "Для выбранной специальности требуется прикрепить медицинскую справку формы 086/у.", "missing_medical_certificate");
-
+        // Требование обязательных сканов/PDF (паспорта, аттестата и медсправки 086/у) отключено:
+        // заявление можно отправлять сразу после заполнения анкеты.
         if (requireOcrConfirmation && app.Documents.Any(doc => doc.RecognizedData != null && !doc.RecognizedData.IsConfirmed))
             throw new ApiException(400, "Подтвердите или скорректируйте результаты OCR-распознавания документов перед отправкой заявления.", "ocr_confirmation_required");
     }

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Admissions.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d07b599b77273d897556f34e83ff49a000f87f30")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ac55bba33cfbaec16eb533f410dfca0bbd4e50b2")]
 [assembly: System.Reflection.AssemblyProductAttribute("Admissions.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Admissions.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

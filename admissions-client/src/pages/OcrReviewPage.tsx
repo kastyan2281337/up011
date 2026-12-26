@@ -1,5 +1,18 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileScan, Plus, Sparkles, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  FileScan,
+  FileText,
+  ListChecks,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { DOC_TYPE_LABELS } from '../lib/formatters';
 import { useParams } from '../lib/router';
@@ -15,6 +28,73 @@ const EMPTY_FIELDS: RecognizedFields = {
   grades: [],
 };
 
+const GENDER_LABELS: Record<string, string> = {
+  Male: 'Мужской',
+  Female: 'Женский',
+};
+
+const EDU_BASE_LABELS: Record<string, string> = {
+  Grade9: '9 классов',
+  Grade11: '11 классов',
+};
+
+function formatRuDate(iso?: string | null): string {
+  if (!iso) return '';
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+}
+
+function extractMetaFromRaw(rawText?: string | null): {
+  subdivisionCode?: string;
+  mrzLines: string[];
+} {
+  if (!rawText) return { mrzLines: [] };
+  const codeMatch = rawText.match(/Код\s+подразделения\s*:\s*(\d{3}-\d{3})/i);
+  const mrzLines = rawText
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => /^MRZ\s*:/i.test(l))
+    .map((l) => l.replace(/^MRZ\s*:\s*/i, '').trim());
+  return {
+    subdivisionCode: codeMatch?.[1],
+    mrzLines,
+  };
+}
+
+function FieldLabel({
+  children,
+  filled,
+}: {
+  children: React.ReactNode;
+  filled?: boolean;
+}) {
+  return (
+    <label className="label-text flex items-center justify-between gap-2">
+      <span>{children}</span>
+      {filled && (
+        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-emerald-600">
+          <Check className="h-3 w-3" />
+          заполнено
+        </span>
+      )}
+    </label>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value?: string | number | null }) {
+  const text = value !== null && value !== undefined && String(value).trim() !== '' ? String(value) : null;
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-slate-100 py-2 last:border-b-0">
+      <span className="shrink-0 text-xs text-slate-500">{label}</span>
+      {text ? (
+        <span className="text-right text-xs font-medium text-slate-900">{text}</span>
+      ) : (
+        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-400">не найдено</span>
+      )}
+    </div>
+  );
+}
+
 export function OcrReviewPage() {
   const { documentId: routeDocId } = useParams<{ documentId?: string }>();
 
@@ -26,7 +106,11 @@ export function OcrReviewPage() {
 
   const [allowExternalAiConsent, setAllowExternalAiConsent] = useState(false);
   const [applyToProfile, setApplyToProfile] = useState(true);
-  const [engine, setEngine] = useState<'auto' | 'paddleocr' | 'easyocr' | 'tesseract'>('auto');
+  const [engine, setEngine] = useState<'auto' | 'hybrid' | 'paddleocr' | 'easyocr' | 'tesseract'>('auto');
+
+  const [leftTab, setLeftTab] = useState<'summary' | 'raw'>('summary');
+  const [showOtherSection, setShowOtherSection] = useState(false);
+  const [copiedRaw, setCopiedRaw] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [runningOcr, setRunningOcr] = useState(false);
@@ -56,12 +140,19 @@ export function OcrReviewPage() {
       .finally(() => setLoading(false));
   }, [routeDocId]);
 
+  const selectedDoc = docs.find((d) => d.id === selectedDocId);
+  const isCertificate = selectedDoc?.documentType === 'Certificate';
+
+  const rawMeta = useMemo(() => extractMetaFromRaw(recognized?.extractedText), [recognized?.extractedText]);
+
   const handleSelectDoc = async (docId: number | '') => {
     setSelectedDocId(docId);
     setError(null);
     setSuccess(null);
     setRecognized(null);
     setFields(EMPTY_FIELDS);
+    setShowOtherSection(false);
+    setLeftTab('summary');
     if (!docId) return;
 
     try {
@@ -85,6 +176,7 @@ export function OcrReviewPage() {
       });
       setRecognized(res);
       setFields(res.fields);
+      setLeftTab('summary');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка выполнения OCR.');
     } finally {
@@ -117,6 +209,17 @@ export function OcrReviewPage() {
     }
   };
 
+  const handleCopyRaw = async () => {
+    if (!recognized?.extractedText) return;
+    try {
+      await navigator.clipboard.writeText(recognized.extractedText);
+      setCopiedRaw(true);
+      setTimeout(() => setCopiedRaw(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   const updateGrade = (index: number, patch: Partial<CertificateGrade>) => {
     const next = [...(fields.grades || [])];
     next[index] = { ...next[index], ...patch };
@@ -142,29 +245,211 @@ export function OcrReviewPage() {
 
   if (loading) return <div className="py-12 text-center text-sm text-slate-500">Загрузка модуля OCR...</div>;
 
-  const selectedDoc = docs.find((d) => d.id === selectedDocId);
+  const confidencePct = recognized?.confidence != null ? Math.round(recognized.confidence * 100) : null;
+  const confidenceColor =
+    confidencePct == null
+      ? 'bg-slate-300'
+      : confidencePct >= 80
+        ? 'bg-emerald-500'
+        : confidencePct >= 60
+          ? 'bg-blue-500'
+          : 'bg-amber-500';
 
-  return (
-    <div className="space-y-6">
+  const summaryItemsCount = isCertificate
+    ? [
+        fields.lastName,
+        fields.firstName,
+        fields.middleName,
+        fields.institutionName,
+        fields.documentNumber,
+        fields.issueDate,
+        fields.educationBase,
+        fields.calculatedAverageScore,
+      ].filter((v) => v !== null && v !== undefined && String(v).trim() !== '').length
+    : [
+        fields.lastName,
+        fields.firstName,
+        fields.middleName,
+        fields.birthDate,
+        fields.gender,
+        fields.passportSeriesNumber,
+        fields.passportIssueDate,
+        fields.passportIssuedBy,
+      ].filter((v) => v !== null && v !== undefined && String(v).trim() !== '').length;
+  const summaryTotalCount = 8;
+
+  const passportSection = (
+    <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Паспортные данные
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <FieldLabel filled={!!fields.passportSeriesNumber}>Серия и номер паспорта</FieldLabel>
+          <input
+            className="input-field bg-white font-mono"
+            placeholder="4510 123456"
+            value={fields.passportSeriesNumber || ''}
+            onChange={(e) => setFields({ ...fields, passportSeriesNumber: e.target.value || null })}
+          />
+        </div>
+        <div>
+          <FieldLabel filled={!!fields.passportIssueDate}>Дата выдачи паспорта</FieldLabel>
+          <input
+            type="date"
+            className="input-field bg-white"
+            value={fields.passportIssueDate || ''}
+            onChange={(e) => setFields({ ...fields, passportIssueDate: e.target.value || null })}
+          />
+        </div>
+      </div>
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Проверка распознанных данных (OCR / AI)</h1>
-        <p className="text-sm text-slate-500">
-          Распознанные поля не подставляют вымышленных значений: пустые поля необходимо заполнить или уточнить вручную перед подтверждением.
-        </p>
+        <FieldLabel filled={!!fields.passportIssuedBy}>Кем выдан паспорт</FieldLabel>
+        <input
+          className="input-field bg-white"
+          placeholder="Отделом УФМС России..."
+          value={fields.passportIssuedBy || ''}
+          onChange={(e) => setFields({ ...fields, passportIssuedBy: e.target.value || null })}
+        />
+      </div>
+    </div>
+  );
+
+  const certificateSection = (
+    <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Аттестат / документ об образовании
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="sm:col-span-2">
+          <FieldLabel filled={!!fields.institutionName}>Учебное заведение</FieldLabel>
+          <input
+            className="input-field bg-white"
+            placeholder="МБОУ СОШ..."
+            value={fields.institutionName || ''}
+            onChange={(e) => setFields({ ...fields, institutionName: e.target.value || null })}
+          />
+        </div>
+        <div>
+          <FieldLabel filled={!!fields.documentNumber}>Номер документа</FieldLabel>
+          <input
+            className="input-field bg-white font-mono"
+            placeholder="14 цифр"
+            value={fields.documentNumber || ''}
+            onChange={(e) => setFields({ ...fields, documentNumber: e.target.value || null })}
+          />
+        </div>
       </div>
 
-      {health && (
-        <div className="card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-slate-700">Движки OCR:</span>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <FieldLabel filled={!!fields.issueDate}>Дата выдачи</FieldLabel>
+          <input
+            type="date"
+            className="input-field bg-white"
+            value={fields.issueDate || ''}
+            onChange={(e) => setFields({ ...fields, issueDate: e.target.value || null })}
+          />
+        </div>
+        <div>
+          <FieldLabel filled={!!fields.educationBase}>База образования</FieldLabel>
+          <select
+            className="input-field bg-white"
+            value={fields.educationBase || ''}
+            onChange={(e) => setFields({ ...fields, educationBase: e.target.value || null })}
+          >
+            <option value="">Не определена</option>
+            <option value="Grade9">9 классов</option>
+            <option value="Grade11">11 классов</option>
+          </select>
+        </div>
+        <div>
+          <FieldLabel filled={fields.calculatedAverageScore != null}>Средний балл</FieldLabel>
+          <input
+            type="number"
+            step="0.01"
+            min="2.00"
+            max="5.00"
+            className="input-field bg-white"
+            value={fields.calculatedAverageScore ?? ''}
+            onChange={(e) =>
+              setFields({
+                ...fields,
+                calculatedAverageScore: e.target.value ? Number(e.target.value) : null,
+              })
+            }
+          />
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white p-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-800">
+            Оценки аттестата ({fields.grades?.length || 0})
+          </span>
+          <button type="button" onClick={addGradeRow} className="btn-secondary px-2.5 py-1 text-xs">
+            <Plus className="h-3.5 w-3.5" /> Добавить предмет
+          </button>
+        </div>
+        {(fields.grades || []).length === 0 ? (
+          <p className="text-xs text-slate-400">
+            Оценки не распознаны. При необходимости добавьте предметы вручную.
+          </p>
+        ) : (
+          <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+            {fields.grades.map((g, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <input
+                  className="input-field py-1.5 text-xs"
+                  placeholder="Название предмета"
+                  value={g.subject}
+                  onChange={(e) => updateGrade(idx, { subject: e.target.value })}
+                />
+                <select
+                  className="input-field w-20 py-1.5 text-xs font-medium"
+                  value={g.grade}
+                  onChange={(e) => updateGrade(idx, { grade: Number(e.target.value) })}
+                >
+                  <option value={5}>5</option>
+                  <option value={4}>4</option>
+                  <option value={3}>3</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => removeGradeRow(idx)}
+                  className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  title="Удалить предмет"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Проверка распознанных данных</h1>
+          <p className="text-sm text-slate-500">
+            Проверьте извлечённые поля и при необходимости исправьте их перед сохранением в анкету.
+          </p>
+        </div>
+        {health && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span
               className={`rounded-full border px-2.5 py-0.5 font-medium ${
-                health.paddleOcrAvailable
+                health.paddleOcrAvailable && health.easyOcrAvailable
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                   : 'border-slate-200 bg-slate-100 text-slate-600'
               }`}
             >
-              PaddleOCR: {health.paddleOcrAvailable ? 'готов' : 'не установлен'}
+              Гибрид: {health.paddleOcrAvailable && health.easyOcrAvailable ? 'готов' : 'не готов'}
             </span>
             <span
               className={`rounded-full border px-2.5 py-0.5 font-medium ${
@@ -173,7 +458,7 @@ export function OcrReviewPage() {
                   : 'border-slate-200 bg-slate-100 text-slate-600'
               }`}
             >
-              EasyOCR: {health.easyOcrAvailable ? 'готов' : 'не установлен'}
+              EasyOCR
             </span>
             <span
               className={`rounded-full border px-2.5 py-0.5 font-medium ${
@@ -182,16 +467,11 @@ export function OcrReviewPage() {
                   : 'border-amber-200 bg-amber-50 text-amber-800'
               }`}
             >
-              Tesseract: {health.tesseractAvailable ? (health.russianLanguagePackAvailable ? 'готов (rus)' : 'без rus') : 'не найден'}
+              Tesseract {health.tesseractAvailable && health.russianLanguagePackAvailable ? '(rus)' : '(нет rus)'}
             </span>
           </div>
-          {(!health.paddleOcrAvailable || !health.easyOcrAvailable) && (
-            <span className="text-slate-500">
-              Для сравнения запустите: <code>install-ocr-on-d.bat</code> (ставит <code>easyocr</code> и <code>rapidocr onnxruntime</code> на диск D:)
-            </span>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       {health && !health.tesseractAvailable && !health.paddleOcrAvailable && !health.easyOcrAvailable && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
@@ -205,26 +485,13 @@ export function OcrReviewPage() {
         </div>
       )}
 
-      {health && health.tesseractAvailable && !health.russianLanguagePackAvailable && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-            <div className="space-y-1">
-              <div className="font-semibold">{health.diagnosticMessage}</div>
-              <p className="text-amber-800">
-                Сам Tesseract работает, но для распознавания русских документов (паспорт, аттестат) нужен языковой файл{' '}
-                <code>rus.traineddata</code> в папке <code>C:\Program Files\Tesseract-OCR\tessdata\</code> (либо выберите Russian language при установке Tesseract).
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
       )}
       {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{success}</div>
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {success}
+        </div>
       )}
 
       {docs.length === 0 ? (
@@ -233,10 +500,11 @@ export function OcrReviewPage() {
         </div>
       ) : (
         <>
-          <div className="card space-y-4 p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          {/* Controls bar */}
+          <div className="card space-y-3 p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
               <div className="flex-1">
-                <label className="label-text">Документ для распознавания и проверки</label>
+                <label className="label-text">Документ</label>
                 <select
                   className="input-field"
                   value={selectedDocId}
@@ -249,16 +517,17 @@ export function OcrReviewPage() {
                   ))}
                 </select>
               </div>
-              <div className="w-full lg:w-64">
+              <div className="w-full lg:w-72">
                 <label className="label-text">Движок OCR</label>
                 <select
                   className="input-field"
                   value={engine}
                   onChange={(e) => setEngine(e.target.value as typeof engine)}
                 >
-                  <option value="auto">Авто (лучший доступный)</option>
+                  <option value="auto">Авто — Гибрид (PP-OCRv6 + EasyOCR)</option>
+                  <option value="hybrid">Гибрид (офлайн, рекомендуемый)</option>
+                  <option value="easyocr">EasyOCR (ru, красный канал)</option>
                   <option value="paddleocr">PaddleOCR / RapidOCR</option>
-                  <option value="easyocr">EasyOCR (ru+en)</option>
                   <option value="tesseract">Tesseract OCR</option>
                 </select>
               </div>
@@ -266,7 +535,7 @@ export function OcrReviewPage() {
                 type="button"
                 disabled={runningOcr || !selectedDocId}
                 onClick={() => void handleRunOcr()}
-                className="btn-primary shrink-0"
+                className="btn-primary shrink-0 lg:px-5"
               >
                 <FileScan className="h-4 w-4" />
                 {runningOcr ? 'Распознавание...' : 'Запустить распознавание'}
@@ -292,223 +561,268 @@ export function OcrReviewPage() {
             </div>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="card p-5 lg:col-span-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-900">Извлечённый текст</h2>
-                {recognized && (
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
-                    {recognized.engineUsed}
-                    {recognized.confidence != null
-                      ? ` • Уверенность: ${Math.round(recognized.confidence * 100)}%`
-                      : ''}
-                  </span>
+          {/* Main 2-column workspace */}
+          <div className="grid items-start gap-5 lg:grid-cols-12">
+            {/* LEFT: Clean structured summary + Raw text tab */}
+            <div className="card overflow-hidden lg:col-span-5">
+              {/* Tab header */}
+              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-3 pt-2">
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setLeftTab('summary')}
+                    className={`inline-flex items-center gap-1.5 rounded-t-md px-3 py-2 text-xs font-medium transition-colors ${
+                      leftTab === 'summary'
+                        ? 'border border-b-0 border-slate-200 bg-white text-blue-700'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <ListChecks className="h-3.5 w-3.5" />
+                    Сводка
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeftTab('raw')}
+                    className={`inline-flex items-center gap-1.5 rounded-t-md px-3 py-2 text-xs font-medium transition-colors ${
+                      leftTab === 'raw'
+                        ? 'border border-b-0 border-slate-200 bg-white text-blue-700'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    Исходный текст
+                  </button>
+                </div>
+                {leftTab === 'raw' && recognized?.extractedText && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyRaw()}
+                    className="mb-1.5 inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
+                  >
+                    <Copy className="h-3 w-3" />
+                    {copiedRaw ? 'Скопировано' : 'Копировать'}
+                  </button>
                 )}
               </div>
-              <textarea
-                readOnly
-                rows={18}
-                className="input-field font-mono text-xs"
-                value={
-                  recognized?.extractedText ||
-                  'Нажмите «Запустить распознавание» или введите поля справа вручную.'
-                }
-              />
+
+              <div className="p-4">
+                {!recognized ? (
+                  <div className="py-10 text-center text-xs text-slate-400">
+                    Нажмите «Запустить распознавание», чтобы увидеть извлечённые данные, или заполните поля справа вручную.
+                  </div>
+                ) : leftTab === 'summary' ? (
+                  <div className="space-y-4">
+                    {/* Confidence & Engine bar */}
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-slate-700">
+                          Заполнено полей: {summaryItemsCount} из {summaryTotalCount}
+                        </span>
+                        {confidencePct != null && (
+                          <span className="font-semibold text-slate-900">Точность: {confidencePct}%</span>
+                        )}
+                      </div>
+                      {confidencePct != null && (
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            className={`h-full rounded-full transition-all ${confidenceColor}`}
+                            style={{ width: `${Math.min(100, Math.max(0, confidencePct))}%` }}
+                          />
+                        </div>
+                      )}
+                      <div className="truncate text-[11px] text-slate-500" title={recognized.engineUsed}>
+                        Движок: {recognized.engineUsed}
+                      </div>
+                    </div>
+
+                    {/* Structured Key-Value card */}
+                    <div>
+                      <SummaryRow label="Фамилия" value={fields.lastName} />
+                      <SummaryRow label="Имя" value={fields.firstName} />
+                      <SummaryRow label="Отчество" value={fields.middleName} />
+                      <SummaryRow label="Дата рождения" value={formatRuDate(fields.birthDate)} />
+                      <SummaryRow
+                        label="Пол"
+                        value={fields.gender ? GENDER_LABELS[fields.gender] || fields.gender : null}
+                      />
+                      {isCertificate ? (
+                        <>
+                          <SummaryRow label="Учебное заведение" value={fields.institutionName} />
+                          <SummaryRow label="Номер документа" value={fields.documentNumber} />
+                          <SummaryRow label="Дата выдачи" value={formatRuDate(fields.issueDate)} />
+                          <SummaryRow
+                            label="База образования"
+                            value={
+                              fields.educationBase
+                                ? EDU_BASE_LABELS[fields.educationBase] || fields.educationBase
+                                : null
+                            }
+                          />
+                          <SummaryRow label="Средний балл" value={fields.calculatedAverageScore} />
+                        </>
+                      ) : (
+                        <>
+                          <SummaryRow label="Серия и номер" value={fields.passportSeriesNumber} />
+                          <SummaryRow label="Дата выдачи" value={formatRuDate(fields.passportIssueDate)} />
+                          <SummaryRow label="Кем выдан" value={fields.passportIssuedBy} />
+                          {rawMeta.subdivisionCode && (
+                            <SummaryRow label="Код подразделения" value={rawMeta.subdivisionCode} />
+                          )}
+                        </>
+                      )}
+                      {fields.snils && <SummaryRow label="СНИЛС" value={fields.snils} />}
+                    </div>
+
+                    {/* Technical MRZ footer when detected */}
+                    {rawMeta.mrzLines.length > 0 && (
+                      <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3">
+                        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-blue-700">
+                          Машиночитаемая зона (MRZ)
+                        </div>
+                        <div className="space-y-0.5 overflow-x-auto font-mono text-[10.5px] leading-relaxed text-slate-700">
+                          {rawMeta.mrzLines.map((line, i) => (
+                            <div key={i} className="whitespace-nowrap">
+                              {line}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <textarea
+                    readOnly
+                    rows={18}
+                    className="input-field bg-slate-50 font-mono text-xs leading-relaxed"
+                    value={recognized.extractedText || 'Текст не извлечён.'}
+                  />
+                )}
+              </div>
             </div>
 
-            <form onSubmit={handleConfirm} className="card space-y-4 p-6 lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-slate-900">
-                  Распознанные поля ({selectedDoc ? DOC_TYPE_LABELS[selectedDoc.documentType] : ''})
-                </h2>
+            {/* RIGHT: Clean sectioned editable form */}
+            <form onSubmit={handleConfirm} className="card space-y-4 p-5 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    {selectedDoc ? DOC_TYPE_LABELS[selectedDoc.documentType] : 'Поля документа'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Пустые поля можно заполнить вручную — система не подставляет выдуманных значений.
+                  </p>
+                </div>
                 {recognized?.isConfirmed && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Подтверждено
                   </span>
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="label-text">Фамилия</label>
-                  <input
-                    className="input-field"
-                    value={fields.lastName || ''}
-                    onChange={(e) => setFields({ ...fields, lastName: e.target.value || null })}
-                  />
-                </div>
-                <div>
-                  <label className="label-text">Имя</label>
-                  <input
-                    className="input-field"
-                    value={fields.firstName || ''}
-                    onChange={(e) => setFields({ ...fields, firstName: e.target.value || null })}
-                  />
-                </div>
-                <div>
-                  <label className="label-text">Отчество</label>
-                  <input
-                    className="input-field"
-                    value={fields.middleName || ''}
-                    onChange={(e) => setFields({ ...fields, middleName: e.target.value || null })}
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="label-text">Дата рождения</label>
-                  <input
-                    type="date"
-                    className="input-field"
-                    value={fields.birthDate || ''}
-                    onChange={(e) => setFields({ ...fields, birthDate: e.target.value || null })}
-                  />
-                </div>
-                <div>
-                  <label className="label-text">Серия и номер паспорта</label>
-                  <input
-                    className="input-field"
-                    placeholder="6524 123456"
-                    value={fields.passportSeriesNumber || ''}
-                    onChange={(e) =>
-                      setFields({ ...fields, passportSeriesNumber: e.target.value || null })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className="label-text">СНИЛС</label>
-                  <input
-                    className="input-field"
-                    placeholder="123-456-789 00"
-                    value={fields.snils || ''}
-                    onChange={(e) => setFields({ ...fields, snils: e.target.value || null })}
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="label-text">Учебное заведение (из аттестата)</label>
-                  <input
-                    className="input-field"
-                    value={fields.institutionName || ''}
-                    onChange={(e) =>
-                      setFields({ ...fields, institutionName: e.target.value || null })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className="label-text">Номер аттестата / документа</label>
-                  <input
-                    className="input-field"
-                    value={fields.documentNumber || ''}
-                    onChange={(e) =>
-                      setFields({ ...fields, documentNumber: e.target.value || null })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="label-text">Дата выдачи аттестата</label>
-                  <input
-                    type="date"
-                    className="input-field"
-                    value={fields.issueDate || ''}
-                    onChange={(e) => setFields({ ...fields, issueDate: e.target.value || null })}
-                  />
-                </div>
-                <div>
-                  <label className="label-text">База образования</label>
-                  <select
-                    className="input-field"
-                    value={fields.educationBase || ''}
-                    onChange={(e) =>
-                      setFields({ ...fields, educationBase: e.target.value || null })
-                    }
-                  >
-                    <option value="">Не определена</option>
-                    <option value="Grade9">9 классов</option>
-                    <option value="Grade11">11 классов</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label-text">Средний балл аттестата</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="2.00"
-                    max="5.00"
-                    className="input-field"
-                    value={fields.calculatedAverageScore ?? ''}
-                    onChange={(e) =>
-                      setFields({
-                        ...fields,
-                        calculatedAverageScore: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-800">
-                    Распознанные оценки аттестата ({fields.grades?.length || 0})
-                  </span>
-                  <button type="button" onClick={addGradeRow} className="btn-secondary py-1 text-xs">
-                    <Plus className="h-3.5 w-3.5" /> Добавить предмет
-                  </button>
-                </div>
-                {(fields.grades || []).length === 0 ? (
-                  <p className="text-xs text-slate-500">Оценки не распознаны. При необходимости добавьте предметы вручную.</p>
-                ) : (
-                  <div className="max-h-44 space-y-2 overflow-y-auto">
-                    {fields.grades.map((g, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <input
-                          className="input-field py-1 text-xs"
-                          placeholder="Предмет"
-                          value={g.subject}
-                          onChange={(e) => updateGrade(idx, { subject: e.target.value })}
-                        />
-                        <select
-                          className="input-field w-24 py-1 text-xs"
-                          value={g.grade}
-                          onChange={(e) => updateGrade(idx, { grade: Number(e.target.value) })}
-                        >
-                          <option value={5}>5</option>
-                          <option value={4}>4</option>
-                          <option value={3}>3</option>
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() => removeGradeRow(idx)}
-                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
+              {/* Section 1: Personal data */}
+              <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Личные данные
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <FieldLabel filled={!!fields.lastName}>Фамилия</FieldLabel>
+                    <input
+                      className="input-field bg-white"
+                      value={fields.lastName || ''}
+                      onChange={(e) => setFields({ ...fields, lastName: e.target.value || null })}
+                    />
                   </div>
+                  <div>
+                    <FieldLabel filled={!!fields.firstName}>Имя</FieldLabel>
+                    <input
+                      className="input-field bg-white"
+                      value={fields.firstName || ''}
+                      onChange={(e) => setFields({ ...fields, firstName: e.target.value || null })}
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel filled={!!fields.middleName}>Отчество</FieldLabel>
+                    <input
+                      className="input-field bg-white"
+                      value={fields.middleName || ''}
+                      onChange={(e) => setFields({ ...fields, middleName: e.target.value || null })}
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <FieldLabel filled={!!fields.birthDate}>Дата рождения</FieldLabel>
+                    <input
+                      type="date"
+                      className="input-field bg-white"
+                      value={fields.birthDate || ''}
+                      onChange={(e) => setFields({ ...fields, birthDate: e.target.value || null })}
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel filled={!!fields.gender}>Пол</FieldLabel>
+                    <select
+                      className="input-field bg-white"
+                      value={fields.gender || ''}
+                      onChange={(e) => setFields({ ...fields, gender: e.target.value || null })}
+                    >
+                      <option value="">Не указан</option>
+                      <option value="Male">Мужской</option>
+                      <option value="Female">Женский</option>
+                    </select>
+                  </div>
+                  <div>
+                    <FieldLabel filled={!!fields.snils}>СНИЛС</FieldLabel>
+                    <input
+                      className="input-field bg-white font-mono"
+                      placeholder="123-456-789 00"
+                      value={fields.snils || ''}
+                      onChange={(e) => setFields({ ...fields, snils: e.target.value || null })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Primary section depending on document type */}
+              {isCertificate ? certificateSection : passportSection}
+
+              {/* Section 3: Secondary collapsible section (keeps screen uncluttered!) */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowOtherSection((v) => !v)}
+                  className="flex w-full items-center justify-between rounded-lg border border-dashed border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  <span>
+                    {isCertificate
+                      ? 'Показать паспортные данные (необязательно)'
+                      : 'Показать поля аттестата и оценки (необязательно)'}
+                  </span>
+                  {showOtherSection ? (
+                    <ChevronUp className="h-4 w-4 text-slate-400" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-slate-400" />
+                  )}
+                </button>
+                {showOtherSection && (
+                  <div className="mt-3">{isCertificate ? passportSection : certificateSection}</div>
                 )}
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={applyToProfile}
-                  onChange={(e) => setApplyToProfile(e.target.checked)}
-                />
-                Автоматически подставить подтверждённые поля в мою анкету абитуриента
-              </label>
+              {/* Footer actions */}
+              <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={applyToProfile}
+                    onChange={(e) => setApplyToProfile(e.target.checked)}
+                  />
+                  Подставить данные в анкету абитуриента
+                </label>
 
-              <div className="flex justify-end">
-                <button type="submit" disabled={confirming} className="btn-primary">
+                <button type="submit" disabled={confirming} className="btn-primary shrink-0">
                   <CheckCircle2 className="h-4 w-4" />
-                  {confirming ? 'Сохранение...' : 'Подтвердить распознанные данные'}
+                  {confirming ? 'Сохранение...' : 'Подтвердить данные'}
                 </button>
               </div>
             </form>

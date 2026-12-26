@@ -98,12 +98,6 @@ D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\ru\Microsoft.CodeAnalysis.Wo
 D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\tr\Microsoft.CodeAnalysis.Workspaces.resources.dll
 D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\zh-Hans\Microsoft.CodeAnalysis.Workspaces.resources.dll
 D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\zh-Hant\Microsoft.CodeAnalysis.Workspaces.resources.dll
-D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Admissions.Application.dll
-D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Admissions.Domain.dll
-D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Admissions.Infrastructure.dll
-D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Admissions.Application.pdb
-D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Admissions.Infrastructure.pdb
-D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Admissions.Domain.pdb
 D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\Admissions.Api.csproj.AssemblyReference.cache
 D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\rpswa.dswa.cache.json
 D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\Admissions.Api.GeneratedMSBuildEditorConfig.editorconfig
@@ -128,10 +122,9 @@ D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\Admissions.Api.xml
 D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\Admissions.Api.pdb
 D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\Admissions.Api.genruntimeconfig.cache
 D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\ref\Admissions.Api.dll
-D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Admissions.Application.xml
 D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\MySqlConnector.dll
 D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Pomelo.EntityFrameworkCore.MySql.dll
 D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Admissions.Api.staticwebassets.runtime.json
-D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Ocr\ocr_runner.py
 D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\Admissions.Api.sourcelink.json
 D:\antigravity\up01\Admissions.Api\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt
+D:\antigravity\up01\Admissions.Api\bin\Debug\net8.0\Services\ocr_runner.py

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1660" height="960" viewBox="0 0 1660 960" font-family="Arial, sans-serif">
+<rect width="1660" height="960" fill="#FFFFFF"/>
+<rect x="24.0" y="24.0" width="1612.0" height="912.0" fill="#FFFFFF" stroke="#70AD47" stroke-width="2.0"/>
+<rect x="24.0" y="24.0" width="1612.0" height="56.0" fill="#70AD47" stroke="#507E32" stroke-width="2.0"/>
+<text x="44.0" y="60.4" font-size="22" font-weight="normal" fill="#FFFFFF" text-anchor="start">Диаграмма состояний заявления (up01)</text>
+<ellipse cx="110.0" cy="445.0" rx="22.0" ry="22.0" fill="#5B9BD5" stroke="none"/>
+<text x="110.0" y="496.9" font-size="16" font-weight="normal" fill="#5B9BD5" text-anchor="middle">Начало</text>
+<rect x="192.5" y="402.0" width="195.0" height="86.0" rx="18.0" ry="18.0" fill="#70AD47" stroke="#507E32" stroke-width="1.6"/>
+<text x="290.0" y="443.3" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Draft</text>
+<text x="290.0" y="463.8" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">(черновик)</text>
+<rect x="497.5" y="402.0" width="195.0" height="86.0" rx="18.0" ry="18.0" fill="#70AD47" stroke="#507E32" stroke-width="1.6"/>
+<text x="595.0" y="443.3" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Submitted</text>
+<text x="595.0" y="463.8" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">(подано)</text>
+<rect x="805.0" y="402.0" width="220.0" height="86.0" rx="18.0" ry="18.0" fill="#70AD47" stroke="#507E32" stroke-width="1.6"/>
+<text x="915.0" y="443.3" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">UnderReview</text>
+<text x="915.0" y="463.8" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">(на рассмотрении)</text>
+<rect x="782.5" y="155.0" width="265.0" height="90.0" rx="18.0" ry="18.0" fill="#70AD47" stroke="#507E32" stroke-width="1.6"/>
+<text x="915.0" y="198.0" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">NeedsCorrection*</text>
+<text x="915.0" y="218.5" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">(требуются исправления)</text>
+<rect x="1177.5" y="297.0" width="195.0" height="86.0" rx="18.0" ry="18.0" fill="#70AD47" stroke="#507E32" stroke-width="1.6"/>
+<text x="1275.0" y="336.5" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Accepted</text>
+<text x="1275.0" y="357.0" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">(принято)</text>
+<rect x="1177.5" y="542.0" width="195.0" height="86.0" rx="18.0" ry="18.0" fill="#70AD47" stroke="#507E32" stroke-width="1.6"/>
+<text x="1275.0" y="581.5" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Rejected*</text>
+<text x="1275.0" y="602.0" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">(отклонено)</text>
+<rect x="1177.5" y="722.0" width="195.0" height="86.0" rx="18.0" ry="18.0" fill="#70AD47" stroke="#507E32" stroke-width="1.6"/>
+<text x="1275.0" y="763.3" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Enrolled</text>
+<text x="1275.0" y="783.8" font-size="16.5" font-weight="normal" fill="#FFFFFF" text-anchor="middle">(зачислен)</text>
+<ellipse cx="1515.0" cy="675.0" rx="34.0" ry="34.0" fill="#FFFFFF" stroke="#A5A5A5" stroke-width="2.2"/>
+<ellipse cx="1515.0" cy="675.0" rx="27.0" ry="27.0" fill="#A5A5A5" stroke="none"/>
+<text x="1583.0" y="681.6" font-size="16" font-weight="normal" fill="#5B9BD5" text-anchor="middle">Конец</text>
+<line x1="132.0" y1="445.0" x2="192.5" y2="445.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="192.5,445.0 182.5,449.5 182.5,440.5" fill="#5B9BD5" stroke="none"/>
+<rect x="130.0" y="410.0" width="64.0" height="12.0" fill="#FFFFFF" stroke="none"/>
+<text x="162.0" y="422.6" font-size="13" font-weight="normal" fill="#4472C4" text-anchor="middle">создание</text>
+<line x1="387.5" y1="445.0" x2="497.5" y2="445.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="497.5,445.0 487.5,449.5 487.5,440.5" fill="#5B9BD5" stroke="none"/>
+<rect x="395.2" y="403.5" width="93.5" height="29.0" fill="#FFFFFF" stroke="none"/>
+<text x="442.0" y="416.1" font-size="13" font-weight="normal" fill="#4472C4" text-anchor="middle">отправка</text>
+<text x="442.0" y="433.1" font-size="13" font-weight="normal" fill="#4472C4" text-anchor="middle">абитуриентом</text>
+<line x1="692.5" y1="445.0" x2="805.0" y2="445.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="805.0,445.0 795.0,449.5 795.0,440.5" fill="#5B9BD5" stroke="none"/>
+<rect x="718.5" y="406.2" width="63.0" height="23.5" fill="#FFFFFF" stroke="none"/>
+<text x="750.0" y="418.8" font-size="13" font-weight="normal" fill="#4472C4" text-anchor="middle">взято на</text>
+<text x="750.0" y="435.8" font-size="13" font-weight="normal" fill="#4472C4" text-anchor="middle">проверку</text>
+<line x1="915.0" y1="402.0" x2="915.0" y2="245.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="915.0,245.0 919.5,255.0 910.5,255.0" fill="#5B9BD5" stroke="none"/>
+<rect x="832.5" y="311.5" width="165.0" height="29.0" fill="#FFFFFF" stroke="none"/>
+<text x="915.0" y="324.1" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">выявлены замечания*</text>
+<text x="915.0" y="340.6" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">(комментарий обязателен)</text>
+<line x1="782.5" y1="200.0" x2="595.0" y2="200.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="595.0" y1="200.0" x2="595.0" y2="402.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="595.0,402.0 590.5,392.0 599.5,392.0" fill="#5B9BD5" stroke="none"/>
+<rect x="622.0" y="187.0" width="126.0" height="26.0" fill="#FFFFFF" stroke="none"/>
+<text x="685.0" y="199.6" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">исправление и</text>
+<text x="685.0" y="216.1" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">повторная отправка</text>
+<line x1="1025.0" y1="420.0" x2="1100.0" y2="420.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="1100.0" y1="420.0" x2="1100.0" y2="340.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="1100.0" y1="340.0" x2="1177.5" y2="340.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="1177.5,340.0 1167.5,344.5 1167.5,335.5" fill="#5B9BD5" stroke="none"/>
+<rect x="1059.0" y="294.0" width="82.0" height="28.0" fill="#FFFFFF" stroke="none"/>
+<text x="1100.0" y="306.1" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">одобрено</text>
+<text x="1100.0" y="322.6" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">сотрудником</text>
+<line x1="1025.0" y1="470.0" x2="1100.0" y2="470.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="1100.0" y1="470.0" x2="1100.0" y2="585.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="1100.0" y1="585.0" x2="1177.5" y2="585.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="1177.5,585.0 1167.5,589.5 1167.5,580.5" fill="#5B9BD5" stroke="none"/>
+<rect x="1017.5" y="607.5" width="165.0" height="29.0" fill="#FFFFFF" stroke="none"/>
+<text x="1100.0" y="620.1" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">отказ*</text>
+<text x="1100.0" y="636.6" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">(комментарий обязателен)</text>
+<line x1="1372.5" y1="585.0" x2="1515.0" y2="585.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="1515.0" y1="585.0" x2="1515.0" y2="641.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="1515.0,641.0 1510.5,631.0 1519.5,631.0" fill="#5B9BD5" stroke="none"/>
+<line x1="1445.0" y1="576.0" x2="1445.0" y2="594.0" stroke="#FFFFFF" stroke-width="7.0"/>
+<line x1="1372.5" y1="340.0" x2="1445.0" y2="340.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="1445.0" y1="340.0" x2="1445.0" y2="745.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="1445.0" y1="745.0" x2="1372.5" y2="745.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="1372.5,745.0 1382.5,740.5 1382.5,749.5" fill="#5B9BD5" stroke="none"/>
+<rect x="1406.2" y="483.2" width="77.5" height="23.5" fill="#FFFFFF" stroke="none"/>
+<text x="1445.0" y="495.9" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">зачисление</text>
+<text x="1445.0" y="512.4" font-size="12.5" font-weight="normal" fill="#4472C4" text-anchor="middle">в группу</text>
+<line x1="1372.5" y1="780.0" x2="1515.0" y2="780.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<line x1="1515.0" y1="780.0" x2="1515.0" y2="709.0" stroke="#5B9BD5" stroke-width="1.9"/>
+<polygon points="1515.0,709.0 1519.5,719.0 1510.5,719.0" fill="#5B9BD5" stroke="none"/>
+<rect x="58.0" y="850.0" width="902.0" height="56.0" rx="8.0" ry="8.0" fill="#F4F9F0" stroke="#70AD47" stroke-width="1.4"/>
+<text x="78.0" y="882.2" font-size="15" font-weight="normal" fill="#507E32" text-anchor="start">* Для статусов NeedsCorrection и Rejected обязательно указание комментария сотрудника приёмной комиссии.</text>
+</svg>

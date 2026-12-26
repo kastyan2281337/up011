@@ -649,6 +649,11 @@
             Получение списка всех студентов, проживающих в общежитии (IsStudent = true и LivesInDormitory = true).
             </summary>
         </member>
+        <member name="M:Admissions.Api.Controllers.StudentsController.GetStudentFullName(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Получение ФИО студента по ID (абитуриента с флагом IsStudent = true).
+            </summary>
+        </member>
         <member name="M:Admissions.Api.Controllers.StudentsController.GetGroupByStudentId(System.Int32,System.Threading.CancellationToken)">
             <summary>
             Получение ID и названия учебной группы по ID студента (абитуриента с флагом IsStudent = true).

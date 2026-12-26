@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Admissions.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9697cb66ab9d333afb90df53df8022150987b80e")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ac55bba33cfbaec16eb533f410dfca0bbd4e50b2")]
 [assembly: System.Reflection.AssemblyProductAttribute("Admissions.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Admissions.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
