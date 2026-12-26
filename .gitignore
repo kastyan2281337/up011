@@ -8,3 +8,9 @@ admissions-client/node_modules/
 
 # Локальные секреты и пароли (в .env прописан пароль приложения Gmail для SMTP)
 .env
+
+# Локальные скрипты и документация
+LM_STUDIO_OCR_GUIDE.md
+install-ocr-on-d.bat
+start-frontend.bat
+docs/
