@@ -14,3 +14,8 @@ LM_STUDIO_OCR_GUIDE.md
 install-ocr-on-d.bat
 start-frontend.bat
 docs/
+
+# Файлы Docker (не используются при запуске через Visual Studio и OSPanel)
+docker-compose.yml
+Admissions.Api/Dockerfile
+admissions-client/Dockerfile
